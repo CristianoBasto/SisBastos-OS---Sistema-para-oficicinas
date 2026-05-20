@@ -9,11 +9,15 @@
         <strong>{{ ordem.titulo }}</strong>
         <div class="d-flex gap-2">
           <a href="{% url 'ordem_orcamento_pdf' ordem.pk %}" target="_blank" class="btn btn-sm btn-warning"><i class="bi bi-filetype-pdf"></i> Orçamento PDF</a>
-          {% if not ordem.pagamento_registrado and ordem.status == 'FINALIZADO' or not ordem.pagamento_registrado and ordem.status == 'ENTREGUE' %}
-          <a href="{% url 'pagamento_ordem_novo' ordem.pk %}" class="btn btn-sm btn-success"><i class="bi bi-cash"></i> Pagamento</a>
+          {% if not ordem.pagamento_quitado and not ordem.pagamento_pendente_registrado %}
+            {% if ordem.status == 'FINALIZADO' or ordem.status == 'ENTREGUE' %}
+            <a href="{% url 'pagamento_ordem_novo' ordem.pk %}" class="btn btn-sm btn-success"><i class="bi bi-cash"></i> Pagamento</a>
+            {% endif %}
           {% endif %}
           {% if not ordem.pagamento_registrado %}
-          <a href="{% url 'ordem_editar' ordem.pk %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i> Editar</a>
+            {% if perfil_gerente or perfil_producao %}
+            <a href="{% url 'ordem_editar' ordem.pk %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i> Editar</a>
+            {% endif %}
           {% endif %}
         </div>
       </div>
@@ -51,11 +55,32 @@
         </table>
       </div>
     </div>
+    <div class="card mb-3">
+      <div class="card-header bg-white"><strong>Materiais do orçamento</strong></div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0 align-middle">
+          <thead><tr><th>Material</th><th>Descrição</th><th class="text-end">Qtd</th><th class="text-end">Valor unit.</th><th class="text-end">Subtotal</th></tr></thead>
+          <tbody>
+            {% for item in ordem.itens_material.all %}
+            <tr>
+              <td>{{ item.material.nome }}</td>
+              <td>{{ item.descricao|default:"-" }}</td>
+              <td class="text-end">{{ item.quantidade|floatformat:3 }} {{ item.material.get_unidade_display }}</td>
+              <td class="text-end">R$ {{ item.valor_unitario|floatformat:2 }}</td>
+              <td class="text-end">R$ {{ item.subtotal|floatformat:2 }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-3">Nenhum material cadastrado no orçamento</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
     <div class="card">
       <div class="card-header bg-white"><strong>Pagamentos</strong></div>
       <div class="card-body p-0">
-        <table class="table table-sm mb-0"><thead><tr><th>Data</th><th>Forma</th><th>Parcelas</th><th>Status</th><th class="text-end">Valor</th><th></th></tr></thead><tbody>
-          {% for p in pagamentos %}<tr><td>{{ p.data_pagamento|date:"d/m/Y" }}</td><td>{{ p.get_forma_pagamento_display }}</td><td>{{ p.parcelas }}x</td><td><span class="badge badge-status-{{ p.status }}">{{ p.get_status_display }}</span></td><td class="text-end">R$ {{ p.valor|floatformat:2 }}</td><td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{% url 'pagamento_editar' p.pk %}"><i class="bi bi-pencil"></i></a></td></tr>
+        <table class="table table-sm mb-0"><thead><tr><th>Data</th><th>Venc.</th><th>Forma</th><th>NF</th><th>Status</th><th class="text-end">Valor</th><th></th></tr></thead><tbody>
+          {% for p in pagamentos %}<tr><td>{{ p.data_pagamento|date:"d/m/Y" }}</td><td>{{ p.data_vencimento|date:"d/m/Y"|default:"-" }}</td><td>{{ p.get_forma_pagamento_display }}{% if p.parcelas > 1 %} {{ p.parcelas }}x{% endif %}</td><td>{% if p.nota_fiscal_emitida %}{{ p.numero_nota_fiscal|default:"Emitida" }}{% else %}-{% endif %}</td><td><span class="badge badge-status-{{ p.status }}">{{ p.get_status_display }}</span></td><td class="text-end">R$ {{ p.valor|floatformat:2 }}</td><td class="text-end"><a class="btn btn-sm btn-outline-secondary" target="_blank" href="{% url 'pagamento_recibo_pdf' p.pk %}"><i class="bi bi-filetype-pdf"></i></a>{% if perfil_gerente or perfil_financeiro %} <a class="btn btn-sm btn-outline-primary" href="{% url 'pagamento_editar' p.pk %}"><i class="bi bi-pencil"></i></a>{% endif %}</td></tr>
           {% empty %}<tr><td colspan="6" class="text-center text-muted py-3">Nenhum pagamento registrado</td></tr>{% endfor %}
         </tbody></table>
       </div>
@@ -66,7 +91,7 @@
       <div class="card-header bg-white"><strong>Orçamento</strong></div>
       <div class="card-body">
         <div class="d-flex justify-content-between"><span>Serviços</span><strong>R$ {{ ordem.valor_servicos_total|floatformat:2 }}</strong></div>
-        <div class="d-flex justify-content-between"><span>Material</span><strong>R$ {{ ordem.custo_material|floatformat:2 }}</strong></div>
+        <div class="d-flex justify-content-between"><span>Materiais</span><strong>R$ {{ ordem.valor_materiais_total|floatformat:2 }}</strong></div>
         <div class="d-flex justify-content-between"><span>Terceiros</span><strong>R$ {{ ordem.custo_terceiros|floatformat:2 }}</strong></div>
         <div class="d-flex justify-content-between"><span>Margem</span><strong>{{ ordem.margem_percentual|floatformat:2 }}%</strong></div>
         <div class="d-flex justify-content-between"><span>Desconto</span><strong>R$ {{ ordem.desconto|floatformat:2 }}</strong></div>

@@ -46,10 +46,34 @@
         <div>
           <div class="stat-label">Clientes ativos</div>
           <div class="stat-value">{{ total_clientes }}</div>
-          <small class="text-muted">{{ total_servicos }} serviços/peças</small>
+          <small class="text-muted">{{ total_servicos }} serviços, {{ total_materiais }} materiais</small>
         </div>
         <div class="stat-icon" style="color:#8b5cf6;"><i class="bi bi-people-fill"></i></div>
       </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4">
+    <div class="stat-card" style="border-left-color:#ef4444;">
+      <div class="stat-label">A receber</div>
+      <div class="stat-value">R$ {{ total_a_receber|floatformat:2 }}</div>
+      <small class="text-muted">OS finalizadas/entregues</small>
+    </div>
+  </div>
+  <div class="col-6 col-md-4">
+    <div class="stat-card" style="border-left-color:#f97316;">
+      <div class="stat-label">Pagamentos pendentes</div>
+      <div class="stat-value">R$ {{ pagamentos_pendentes.total|floatformat:2|default:"0.00" }}</div>
+      <small class="text-muted">{{ pagamentos_pendentes.qtd|default:0 }} registro(s)</small>
+    </div>
+  </div>
+  <div class="col-6 col-md-4">
+    <div class="stat-card" style="border-left-color:#dc2626;">
+      <div class="stat-label">Pagamentos atrasados</div>
+      <div class="stat-value">R$ {{ pagamentos_atrasados.total|floatformat:2|default:"0.00" }}</div>
+      <small class="text-muted">{{ pagamentos_atrasados.qtd|default:0 }} registro(s)</small>
     </div>
   </div>
 </div>
@@ -59,7 +83,9 @@
     <div class="card h-100">
       <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
         <h6 class="mb-0 fw-bold"><i class="bi bi-calendar2-week me-2"></i>Próximos prazos</h6>
+        {% if not perfil_financeiro or perfil_gerente %}
         <a href="{% url 'ordem_nova' %}" class="btn btn-sm btn-primary"><i class="bi bi-plus"></i> Nova OS</a>
+        {% endif %}
       </div>
       <div class="card-body p-0">
         <table class="table table-sm table-hover mb-0 align-middle">

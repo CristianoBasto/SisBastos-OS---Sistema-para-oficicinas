@@ -1,0 +1,34 @@
+{% extends 'vendas/base.html' %}
+{% block title %}{{ titulo }}{% endblock %}
+{% block page_title %}<i class="bi bi-box-seam me-2"></i>{{ titulo }}{% endblock %}
+{% block content %}
+<form method="post" class="card">
+  {% csrf_token %}
+  <div class="card-body">
+    <div class="row g-3">
+      <div class="col-md-3">
+        <label class="form-label">Código</label>
+        <input class="form-control" value="{% if obj %}{{ obj.codigo }}{% else %}Automático{% endif %}" disabled>
+      </div>
+      <div class="col-md-6"><label class="form-label">Material</label><input class="form-control" name="nome" value="{{ obj.nome|default:'' }}" required></div>
+      <div class="col-md-3">
+        <label class="form-label">Unidade</label>
+        <select class="form-select" name="unidade" required>
+          {% for v,l in unidade_choices %}
+          <option value="{{ v }}" {% if obj.unidade == v or not obj and v == 'UN' %}selected{% endif %}>{{ l }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4"><label class="form-label">Estoque atual</label><input class="form-control" name="estoque_atual" value="{{ obj.estoque_atual|default:'0' }}"></div>
+      <div class="col-md-4"><label class="form-label">Estoque mínimo</label><input class="form-control" name="estoque_minimo" value="{{ obj.estoque_minimo|default:'0' }}"></div>
+      <div class="col-md-4"><label class="form-label">Valor unitário</label><input class="form-control" name="valor_unitario" value="{{ obj.valor_unitario|default:'0' }}"></div>
+      <div class="col-12"><label class="form-label">Descrição</label><textarea class="form-control" name="descricao" rows="4">{{ obj.descricao|default:'' }}</textarea></div>
+      {% if obj %}<div class="col-12"><label class="form-check"><input class="form-check-input" type="checkbox" name="ativo" {% if obj.ativo %}checked{% endif %}> <span class="form-check-label">Ativo</span></label></div>{% endif %}
+    </div>
+  </div>
+  <div class="card-footer bg-white d-flex gap-2 justify-content-end">
+    <a class="btn btn-outline-secondary" href="{% url 'material_lista' %}">Cancelar</a>
+    <button class="btn btn-primary"><i class="bi bi-check2"></i> Salvar</button>
+  </div>
+</form>
+{% endblock %}

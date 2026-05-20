@@ -2,7 +2,7 @@ from django.contrib import admin
 from .models import (
     Comprador, Categoria, Produto, EntradaEstoque,
     Venda, ItemVenda, FormaPagamento,
-    Cliente, ServicoPeca, OrdemServico, OrdemServicoItem, Pagamento
+    Cliente, ServicoPeca, Material, OrdemServico, OrdemServicoItem, OrdemServicoMaterial, Pagamento
 )
 
 
@@ -73,6 +73,13 @@ class ServicoPecaAdmin(admin.ModelAdmin):
     search_fields = ['codigo', 'nome', 'descricao']
 
 
+@admin.register(Material)
+class MaterialAdmin(admin.ModelAdmin):
+    list_display = ['codigo', 'nome', 'unidade', 'estoque_atual', 'estoque_minimo', 'valor_unitario', 'ativo']
+    list_filter = ['ativo', 'unidade']
+    search_fields = ['codigo', 'nome', 'descricao']
+
+
 class PagamentoInline(admin.TabularInline):
     model = Pagamento
     extra = 0
@@ -83,13 +90,18 @@ class OrdemServicoItemInline(admin.TabularInline):
     extra = 0
 
 
+class OrdemServicoMaterialInline(admin.TabularInline):
+    model = OrdemServicoMaterial
+    extra = 0
+
+
 @admin.register(OrdemServico)
 class OrdemServicoAdmin(admin.ModelAdmin):
     list_display = ['numero', 'cliente', 'titulo', 'status', 'prioridade', 'prazo_entrega', 'valor_total']
     list_filter = ['status', 'prioridade', 'prazo_entrega']
     search_fields = ['numero', 'cliente__nome', 'titulo', 'servico__nome']
     readonly_fields = ['valor_total', 'data_abertura']
-    inlines = [OrdemServicoItemInline, PagamentoInline]
+    inlines = [OrdemServicoItemInline, OrdemServicoMaterialInline, PagamentoInline]
 
 
 @admin.register(OrdemServicoItem)
@@ -98,8 +110,14 @@ class OrdemServicoItemAdmin(admin.ModelAdmin):
     search_fields = ['ordem__numero', 'servico__nome', 'descricao']
 
 
+@admin.register(OrdemServicoMaterial)
+class OrdemServicoMaterialAdmin(admin.ModelAdmin):
+    list_display = ['ordem', 'material', 'quantidade', 'valor_unitario']
+    search_fields = ['ordem__numero', 'material__nome', 'descricao']
+
+
 @admin.register(Pagamento)
 class PagamentoAdmin(admin.ModelAdmin):
-    list_display = ['ordem', 'data_pagamento', 'forma_pagamento', 'parcelas', 'valor', 'status']
-    list_filter = ['status', 'forma_pagamento', 'data_pagamento']
+    list_display = ['ordem', 'data_pagamento', 'data_vencimento', 'forma_pagamento', 'parcelas', 'valor', 'status', 'nota_fiscal_emitida']
+    list_filter = ['status', 'forma_pagamento', 'data_pagamento', 'data_vencimento', 'nota_fiscal_emitida']
     search_fields = ['ordem__numero', 'ordem__cliente__nome']

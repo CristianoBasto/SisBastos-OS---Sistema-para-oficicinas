@@ -19,6 +19,9 @@ urlpatterns = [
     path('servicos/', views.servico_lista, name='servico_lista'),
     path('servicos/novo/', views.servico_novo, name='servico_novo'),
     path('servicos/<int:pk>/editar/', views.servico_editar, name='servico_editar'),
+    path('materiais/', views.material_lista, name='material_lista'),
+    path('materiais/novo/', views.material_novo, name='material_novo'),
+    path('materiais/<int:pk>/editar/', views.material_editar, name='material_editar'),
 
     path('ordens/', views.ordem_lista, name='ordem_lista'),
     path('ordens/nova/', views.ordem_nova, name='ordem_nova'),
@@ -28,11 +31,17 @@ urlpatterns = [
 
     path('pagamentos/', views.pagamento_lista, name='pagamento_lista'),
     path('pagamentos/novo/', views.pagamento_novo, name='pagamento_novo'),
+    path('pagamentos/relatorio/pdf/', views.pagamento_relatorio_pdf, name='pagamento_relatorio_pdf'),
+    path('pagamentos/<int:pk>/recibo/pdf/', views.pagamento_recibo_pdf, name='pagamento_recibo_pdf'),
     path('pagamentos/<int:pk>/editar/', views.pagamento_editar, name='pagamento_editar'),
     path('pagamentos/<int:pk>/excluir/', views.pagamento_excluir, name='pagamento_excluir'),
     path('ordens/<int:ordem_pk>/pagamento/', views.pagamento_novo, name='pagamento_ordem_novo'),
 
     path('relatorios/tornearia/', views.relatorio_tornearia, name='relatorio_tornearia'),
+
+    path('usuarios/', views.usuario_lista, name='usuario_lista'),
+    path('usuarios/novo/', views.usuario_novo, name='usuario_novo'),
+    path('usuarios/<int:pk>/editar/', views.usuario_editar, name='usuario_editar'),
 
     # Compradores
     path('compradores/', views.comprador_lista, name='comprador_lista'),

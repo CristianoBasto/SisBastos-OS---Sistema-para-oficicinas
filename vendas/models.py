@@ -331,6 +331,61 @@ class ServicoPeca(models.Model):
         super().save(*args, **kwargs)
 
 
+class Material(models.Model):
+    """Materiais usados nos orçamentos e ordens da tornearia."""
+    UNIDADE_CHOICES = [
+        ('UN', 'Unidade'),
+        ('PC', 'Peça'),
+        ('JG', 'Jogo'),
+        ('KG', 'Quilograma'),
+        ('G', 'Grama'),
+        ('M', 'Metro'),
+        ('CM', 'Centímetro'),
+        ('MM', 'Milímetro'),
+        ('M2', 'Metro quadrado'),
+        ('M3', 'Metro cúbico'),
+        ('LT', 'Litro'),
+        ('ML', 'Mililitro'),
+        ('BARRA', 'Barra'),
+        ('CHAPA', 'Chapa'),
+        ('TUBO', 'Tubo'),
+    ]
+
+    codigo = models.CharField(max_length=30, unique=True, blank=True, verbose_name='Código')
+    nome = models.CharField(max_length=150, verbose_name='Material')
+    descricao = models.TextField(blank=True, verbose_name='Descrição')
+    unidade = models.CharField(max_length=20, choices=UNIDADE_CHOICES, default='UN', verbose_name='Unidade')
+    estoque_atual = models.DecimalField(max_digits=12, decimal_places=3, default=0, verbose_name='Estoque Atual')
+    estoque_minimo = models.DecimalField(max_digits=12, decimal_places=3, default=0, verbose_name='Estoque Mínimo')
+    valor_unitario = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name='Valor Unitário')
+    ativo = models.BooleanField(default=True, verbose_name='Ativo')
+
+    class Meta:
+        verbose_name = 'Material'
+        verbose_name_plural = 'Materiais'
+        ordering = ['nome']
+
+    def __str__(self):
+        return f'{self.codigo} - {self.nome}' if self.codigo else self.nome
+
+    @classmethod
+    def gerar_codigo(cls):
+        codigos = cls.objects.filter(codigo__regex=r'^\d+$').values_list('codigo', flat=True)
+        maior = 0
+        for codigo in codigos:
+            maior = max(maior, int(codigo))
+        return str(maior + 1)
+
+    def save(self, *args, **kwargs):
+        if not self.codigo:
+            self.codigo = self.gerar_codigo()
+        super().save(*args, **kwargs)
+
+    @property
+    def estoque_baixo(self):
+        return self.estoque_minimo > 0 and self.estoque_atual <= self.estoque_minimo
+
+
 class OrdemServico(models.Model):
     STATUS_CHOICES = [
         ('ORCAMENTO', 'Orçamento'),
@@ -397,7 +452,7 @@ class OrdemServico(models.Model):
 
     @property
     def custo_total(self):
-        return self.custo_material + self.custo_terceiros
+        return self.valor_materiais_total + self.custo_terceiros
 
     @property
     def saldo_pago(self):
@@ -423,12 +478,28 @@ class OrdemServico(models.Model):
         return self.servico.valor_base
 
     @property
+    def valor_materiais_total(self):
+        itens = self.itens_material.all() if self.pk else []
+        total_itens = sum((item.subtotal for item in itens), Decimal('0.00'))
+        if total_itens > 0:
+            return total_itens
+        return self.custo_material
+
+    @property
     def orcamento_parcelado(self):
         return self.forma_pagamento_orcamento in ['CARTAO', 'BOLETO'] and self.parcelas_orcamento > 1
 
     @property
     def pagamento_registrado(self):
         return self.pagamentos.exclude(status='CANCELADO').exists()
+
+    @property
+    def pagamento_pendente_registrado(self):
+        return self.pagamentos.filter(status='PENDENTE').exists()
+
+    @property
+    def pagamento_quitado(self):
+        return self.saldo_pendente <= Decimal('0.00')
 
     @property
     def esta_atrasada(self):
@@ -463,6 +534,8 @@ class OrdemServico(models.Model):
 
     def save(self, *args, **kwargs):
         self.custo_mao_obra = Decimal('0.00')
+        if self.pk:
+            self.custo_material = self.valor_materiais_total
         if self.forma_pagamento_orcamento not in ['CARTAO', 'BOLETO']:
             self.parcelas_orcamento = 1
         else:
@@ -506,6 +579,32 @@ class OrdemServicoItem(models.Model):
         return self.quantidade * self.valor_unitario
 
 
+class OrdemServicoMaterial(models.Model):
+    ordem = models.ForeignKey(
+        OrdemServico, on_delete=models.CASCADE,
+        related_name='itens_material', verbose_name='Ordem de Serviço'
+    )
+    material = models.ForeignKey(
+        Material, on_delete=models.PROTECT,
+        related_name='itens_ordem', verbose_name='Material'
+    )
+    descricao = models.CharField(max_length=180, blank=True, verbose_name='Descrição')
+    quantidade = models.DecimalField(max_digits=12, decimal_places=3, default=1, verbose_name='Quantidade')
+    valor_unitario = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name='Valor Unitário')
+
+    class Meta:
+        verbose_name = 'Item de Material'
+        verbose_name_plural = 'Itens de Material'
+        ordering = ['id']
+
+    def __str__(self):
+        return f'{self.material.nome} - {self.quantidade} {self.material.unidade}'
+
+    @property
+    def subtotal(self):
+        return self.quantidade * self.valor_unitario
+
+
 class Pagamento(models.Model):
     STATUS_CHOICES = [
         ('PENDENTE', 'Pendente'),
@@ -523,10 +622,18 @@ class Pagamento(models.Model):
         related_name='pagamentos', verbose_name='Ordem de Serviço'
     )
     data_pagamento = models.DateField(verbose_name='Data')
+    data_vencimento = models.DateField(null=True, blank=True, verbose_name='Vencimento')
     forma_pagamento = models.CharField(max_length=20, choices=FORMA_CHOICES, verbose_name='Forma de Pagamento')
     parcelas = models.PositiveSmallIntegerField(default=1, verbose_name='Parcelas')
     valor = models.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(Decimal('0.01'))])
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='PAGO', verbose_name='Status')
+    comprovante = models.FileField(upload_to='pagamentos/comprovantes/', blank=True, null=True, verbose_name='Comprovante')
+    nota_fiscal_emitida = models.BooleanField(default=False, verbose_name='Nota Fiscal Emitida')
+    numero_nota_fiscal = models.CharField(max_length=50, blank=True, verbose_name='Número da NF')
+    data_emissao_nota = models.DateField(null=True, blank=True, verbose_name='Data de Emissão da NF')
+    arquivo_nota_fiscal = models.FileField(upload_to='pagamentos/notas/', blank=True, null=True, verbose_name='Arquivo da NF')
+    data_ultimo_contato = models.DateField(null=True, blank=True, verbose_name='Último Contato')
+    observacao_cobranca = models.TextField(blank=True, verbose_name='Observação de Cobrança')
     observacoes = models.TextField(blank=True, verbose_name='Observações')
 
     class Meta:
@@ -536,6 +643,11 @@ class Pagamento(models.Model):
 
     def __str__(self):
         return f'R$ {self.valor} - OS #{self.ordem.numero}'
+
+    @property
+    def esta_atrasado(self):
+        from django.utils import timezone
+        return bool(self.status == 'PENDENTE' and self.data_vencimento and self.data_vencimento < timezone.localdate())
 
     def save(self, *args, **kwargs):
         if self.forma_pagamento not in ['CARTAO', 'BOLETO']:

@@ -10,7 +10,9 @@
       <select class="form-select" style="width:160px" name="prioridade"><option value="">Prioridades</option>{% for v,l in prioridade_choices %}<option value="{{ v }}" {% if prioridade_sel == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
       <button class="btn btn-outline-secondary"><i class="bi bi-funnel"></i></button>
     </form>
+    {% if not perfil_financeiro or perfil_gerente %}
     <a class="btn btn-primary" href="{% url 'ordem_nova' %}"><i class="bi bi-plus"></i> Nova OS</a>
+    {% endif %}
   </div>
   <div class="card-body p-0">
     <table class="table table-hover mb-0 align-middle">

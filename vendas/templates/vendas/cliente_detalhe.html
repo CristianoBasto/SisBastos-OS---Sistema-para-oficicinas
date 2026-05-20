@@ -21,7 +21,12 @@
   </div>
   <div class="col-lg-8">
     <div class="card">
-      <div class="card-header bg-white d-flex justify-content-between"><strong>Histórico de ordens</strong><a class="btn btn-sm btn-primary" href="{% url 'ordem_nova' %}"><i class="bi bi-plus"></i> OS</a></div>
+      <div class="card-header bg-white d-flex justify-content-between">
+        <strong>Histórico de ordens</strong>
+        {% if not perfil_financeiro or perfil_gerente %}
+        <a class="btn btn-sm btn-primary" href="{% url 'ordem_nova' %}"><i class="bi bi-plus"></i> OS</a>
+        {% endif %}
+      </div>
       <div class="card-body p-0">
         <table class="table table-sm mb-0 align-middle">
           <thead><tr><th>OS</th><th>Serviço</th><th>Status</th><th>Prazo</th><th class="text-end">Valor</th></tr></thead>

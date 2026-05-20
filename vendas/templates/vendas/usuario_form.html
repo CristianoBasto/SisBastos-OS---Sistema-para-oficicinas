@@ -1,0 +1,39 @@
+{% extends 'vendas/base.html' %}
+{% block title %}{{ titulo }}{% endblock %}
+{% block page_title %}<i class="bi bi-person-gear me-2"></i>{{ titulo }}{% endblock %}
+{% block content %}
+<form method="post" class="card">
+  {% csrf_token %}
+  <div class="card-body">
+    <div class="row g-3">
+      <div class="col-md-4">
+        <label class="form-label">Usuário</label>
+        <input class="form-control" name="username" value="{{ obj.username|default:'' }}" {% if obj %}disabled{% endif %} required>
+      </div>
+      <div class="col-md-4"><label class="form-label">Nome</label><input class="form-control" name="first_name" value="{{ obj.first_name|default:'' }}"></div>
+      <div class="col-md-4"><label class="form-label">E-mail</label><input class="form-control" name="email" value="{{ obj.email|default:'' }}"></div>
+      <div class="col-md-4">
+        <label class="form-label">Perfil</label>
+        <select class="form-select" name="perfil">
+          {% for perfil in perfis %}
+          <option value="{{ perfil }}" {% if perfil_atual == perfil %}selected{% endif %}>{{ perfil }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label">{% if obj %}Nova senha{% else %}Senha{% endif %}</label>
+        <input class="form-control" name="password" type="password" {% if not obj %}required{% endif %}>
+      </div>
+      {% if obj %}
+      <div class="col-md-4 d-flex align-items-end">
+        <label class="form-check mb-2"><input class="form-check-input" type="checkbox" name="is_active" {% if obj.is_active %}checked{% endif %}> <span class="form-check-label">Ativo</span></label>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="card-footer bg-white d-flex gap-2 justify-content-end">
+    <a class="btn btn-outline-secondary" href="{% url 'usuario_lista' %}">Cancelar</a>
+    <button class="btn btn-primary"><i class="bi bi-check2"></i> Salvar</button>
+  </div>
+</form>
+{% endblock %}

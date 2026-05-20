@@ -2,12 +2,12 @@
 {% block title %}{{ titulo|default:"Novo Pagamento" }}{% endblock %}
 {% block page_title %}<i class="bi bi-cash-coin me-2"></i>{{ titulo|default:"Novo Pagamento" }}{% endblock %}
 {% block content %}
-<form method="post" class="card">
+<form method="post" enctype="multipart/form-data" class="card">
   {% csrf_token %}
   <div class="card-body">
     {% if not obj %}
     <div class="alert alert-info py-2">
-      São exibidas apenas ordens de serviço com status <strong>Finalizado</strong> ou <strong>Entregue</strong> e sem pagamento registrado, prontas para pagamento, nota fiscal e envio ao cliente.
+      São exibidas ordens de serviço com status <strong>Finalizado</strong> ou <strong>Entregue</strong> com saldo pendente, prontas para pagamento, nota fiscal e envio ao cliente.
     </div>
     {% endif %}
     <div class="row g-3">
@@ -26,6 +26,7 @@
         {% endif %}
       </div>
       <div class="col-md-3"><label class="form-label">Data</label><input type="date" class="form-control" name="data_pagamento" value="{% if obj %}{{ obj.data_pagamento|date:'Y-m-d' }}{% else %}{{ hoje|date:'Y-m-d' }}{% endif %}"></div>
+      <div class="col-md-3"><label class="form-label">Vencimento</label><input type="date" class="form-control" name="data_vencimento" value="{{ obj.data_vencimento|date:'Y-m-d' }}"></div>
       <div class="col-md-3">
         <label class="form-label">Valor</label>
         <input class="form-control" name="valor" value="{% if obj %}{{ obj.valor|floatformat:2 }}{% elif ordem_inicial %}{{ ordem_inicial.saldo_pendente|floatformat:2 }}{% endif %}" required>
@@ -43,6 +44,17 @@
         </select>
       </div>
       <div class="col-md-4"><label class="form-label">Status</label><select class="form-select" name="status">{% for v,l in status_choices %}<option value="{{ v }}" {% if obj.status == v or not obj and v == 'PAGO' %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-md-4"><label class="form-label">Comprovante</label><input type="file" class="form-control" name="comprovante">{% if obj.comprovante %}<div class="form-text"><a href="{{ obj.comprovante.url }}" target="_blank">Abrir comprovante atual</a></div>{% endif %}</div>
+      <div class="col-12"><hr><strong>Nota fiscal</strong></div>
+      <div class="col-md-3 d-flex align-items-end">
+        <label class="form-check mb-2"><input class="form-check-input" type="checkbox" name="nota_fiscal_emitida" {% if obj.nota_fiscal_emitida %}checked{% endif %}> <span class="form-check-label">NF emitida</span></label>
+      </div>
+      <div class="col-md-3"><label class="form-label">Número da NF</label><input class="form-control" name="numero_nota_fiscal" value="{{ obj.numero_nota_fiscal|default:'' }}"></div>
+      <div class="col-md-3"><label class="form-label">Data emissão NF</label><input type="date" class="form-control" name="data_emissao_nota" value="{{ obj.data_emissao_nota|date:'Y-m-d' }}"></div>
+      <div class="col-md-3"><label class="form-label">Arquivo NF</label><input type="file" class="form-control" name="arquivo_nota_fiscal">{% if obj.arquivo_nota_fiscal %}<div class="form-text"><a href="{{ obj.arquivo_nota_fiscal.url }}" target="_blank">Abrir NF atual</a></div>{% endif %}</div>
+      <div class="col-12"><hr><strong>Cobrança</strong></div>
+      <div class="col-md-3"><label class="form-label">Último contato</label><input type="date" class="form-control" name="data_ultimo_contato" value="{{ obj.data_ultimo_contato|date:'Y-m-d' }}"></div>
+      <div class="col-md-9"><label class="form-label">Observação de cobrança</label><input class="form-control" name="observacao_cobranca" value="{{ obj.observacao_cobranca|default:'' }}"></div>
       <div class="col-12"><label class="form-label">Observações</label><textarea class="form-control" name="observacoes" rows="3">{{ obj.observacoes|default:'' }}</textarea></div>
     </div>
   </div>

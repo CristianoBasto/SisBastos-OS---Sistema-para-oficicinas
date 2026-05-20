@@ -173,9 +173,10 @@ def gerar_orcamento_pdf(ordem):
     y = box_y - 24
 
     itens = list(ordem.itens_servico.select_related("servico").all())
-    services_box_h = 54 + (min(len(itens), 6) * 18)
+    materiais = list(ordem.itens_material.select_related("material").all())
+    services_box_h = 54 + (min(len(itens), 5) * 18)
     services_box_y = y - services_box_h
-    commands.extend(_section_header("SERVICOS DO ORCAMENTO", MARGIN, y, PAGE_WIDTH - (MARGIN * 2)))
+    commands.extend(_section_header("SERVICOS", MARGIN, y, PAGE_WIDTH - (MARGIN * 2)))
     commands.append(_stroke_rect(MARGIN, services_box_y, PAGE_WIDTH - (MARGIN * 2), services_box_h))
     row_y = y - 38
     commands.append(_line("Servico", MARGIN + 14, row_y, 9, True, (0.36, 0.40, 0.44)))
@@ -186,7 +187,7 @@ def gerar_orcamento_pdf(ordem):
     commands.append(_hline(MARGIN + 12, PAGE_WIDTH - MARGIN - 12, row_y))
     row_y -= 17
     if itens:
-        for item in itens[:6]:
+        for item in itens[:5]:
             descricao = item.descricao or item.servico.nome
             commands.append(_line(descricao[:46], MARGIN + 14, row_y, 9))
             commands.append(_line(f"{item.quantidade:.2f}", PAGE_WIDTH - 220, row_y, 9))
@@ -200,15 +201,38 @@ def gerar_orcamento_pdf(ordem):
         commands.append(_line(_money(ordem.servico.valor_base), PAGE_WIDTH - 100, row_y, 9, True))
     y = services_box_y - 24
 
-    valor_servicos = (
-        ordem.valor_servicos_total
-        + ordem.custo_material
-        + ordem.custo_terceiros
-    )
-    valor_servicos += valor_servicos * (ordem.margem_percentual / Decimal("100"))
+    materials_box_h = 54 + (min(len(materiais), 5) * 18)
+    materials_box_y = y - materials_box_h
+    commands.extend(_section_header("MATERIAIS", MARGIN, y, PAGE_WIDTH - (MARGIN * 2)))
+    commands.append(_stroke_rect(MARGIN, materials_box_y, PAGE_WIDTH - (MARGIN * 2), materials_box_h))
+    row_y = y - 38
+    commands.append(_line("Material", MARGIN + 14, row_y, 9, True, (0.36, 0.40, 0.44)))
+    commands.append(_line("Qtd", PAGE_WIDTH - 220, row_y, 9, True, (0.36, 0.40, 0.44)))
+    commands.append(_line("Valor unit.", PAGE_WIDTH - 170, row_y, 9, True, (0.36, 0.40, 0.44)))
+    commands.append(_line("Subtotal", PAGE_WIDTH - 100, row_y, 9, True, (0.36, 0.40, 0.44)))
+    row_y -= 10
+    commands.append(_hline(MARGIN + 12, PAGE_WIDTH - MARGIN - 12, row_y))
+    row_y -= 17
+    if materiais:
+        for item in materiais[:5]:
+            descricao = item.descricao or item.material.nome
+            commands.append(_line(descricao[:46], MARGIN + 14, row_y, 9))
+            commands.append(_line(f"{item.quantidade:.3f} {item.material.get_unidade_display()}"[:16], PAGE_WIDTH - 220, row_y, 9))
+            commands.append(_line(_money(item.valor_unitario), PAGE_WIDTH - 170, row_y, 9))
+            commands.append(_line(_money(item.subtotal), PAGE_WIDTH - 100, row_y, 9, True))
+            row_y -= 18
+    else:
+        commands.append(_line("Sem materiais informados", MARGIN + 14, row_y, 9, False, (0.42, 0.46, 0.50)))
+    y = materials_box_y - 24
+
+    base_orcamento = ordem.valor_servicos_total + ordem.valor_materiais_total + ordem.custo_terceiros
+    margem_total = base_orcamento * (ordem.margem_percentual / Decimal("100"))
+    valor_servicos = ordem.valor_servicos_total + ordem.custo_terceiros + margem_total
+    valor_materiais = ordem.valor_materiais_total
 
     rows = [
-        ("Servicos e materiais", valor_servicos),
+        ("Servicos", valor_servicos),
+        ("Materiais", valor_materiais),
         ("Desconto", ordem.desconto),
     ]
     if ordem.desconto_avista:

@@ -22,7 +22,6 @@
       <div class="col-md-6"><label class="form-label">Título</label><input class="form-control" name="titulo" value="{{ obj.titulo|default:'' }}" required></div>
       <div class="col-md-3"><label class="form-label">Status</label><select class="form-select" name="status">{% for v,l in status_choices %}<option value="{{ v }}" {% if obj.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
       <div class="col-md-3"><label class="form-label">Prioridade</label><select class="form-select" name="prioridade">{% for v,l in prioridade_choices %}<option value="{{ v }}" {% if obj.prioridade == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
-      <div class="col-md-4"><label class="form-label">Custo material</label><input class="form-control" name="custo_material" value="{{ obj.custo_material|default:'0' }}"></div>
       <div class="col-md-4"><label class="form-label">Terceiros</label><input class="form-control" name="custo_terceiros" value="{{ obj.custo_terceiros|default:'0' }}"></div>
       <div class="col-md-4"><label class="form-label">Margem (%)</label><input class="form-control" name="margem_percentual" value="{{ obj.margem_percentual|default:'30' }}"></div>
       <div class="col-md-4"><label class="form-label">Desconto</label><input class="form-control" name="desconto" value="{{ obj.desconto|default:'0' }}"></div>
@@ -73,6 +72,40 @@
           </div>
         </div>
       </div>
+      <div class="col-12">
+        <div class="card border">
+          <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <strong>Materiais do orçamento</strong>
+            <button class="btn btn-sm btn-outline-primary" type="button" id="adicionar-material"><i class="bi bi-plus"></i> Material</button>
+          </div>
+          <div class="card-body p-0">
+            <table class="table table-sm mb-0 align-middle">
+              <thead><tr><th style="width:30%">Material</th><th>Descrição</th><th style="width:90px">Qtd</th><th style="width:140px">Valor unit.</th><th style="width:46px"></th></tr></thead>
+              <tbody id="itens-material">
+                {% if obj and obj.itens_material.all %}
+                  {% for item in obj.itens_material.all %}
+                  <tr>
+                    <td><select class="form-select form-select-sm item-material" name="item_material"><option value="">Selecione</option>{% for m in materiais %}<option value="{{ m.pk }}" data-valor="{{ m.valor_unitario|floatformat:2 }}" {% if item.material_id == m.pk %}selected{% endif %}>{{ m.nome }} ({{ m.estoque_atual|floatformat:3 }} {{ m.get_unidade_display }})</option>{% endfor %}</select></td>
+                    <td><input class="form-control form-control-sm" name="item_material_descricao" value="{{ item.descricao }}"></td>
+                    <td><input class="form-control form-control-sm" name="item_material_quantidade" value="{{ item.quantidade|floatformat:3 }}"></td>
+                    <td><input class="form-control form-control-sm item-material-valor" name="item_material_valor_unitario" value="{{ item.valor_unitario|floatformat:2 }}"></td>
+                    <td><button class="btn btn-sm btn-outline-danger remover-material" type="button"><i class="bi bi-trash"></i></button></td>
+                  </tr>
+                  {% endfor %}
+                {% else %}
+                  <tr>
+                    <td><select class="form-select form-select-sm item-material" name="item_material"><option value="">Selecione</option>{% for m in materiais %}<option value="{{ m.pk }}" data-valor="{{ m.valor_unitario|floatformat:2 }}">{{ m.nome }} ({{ m.estoque_atual|floatformat:3 }} {{ m.get_unidade_display }})</option>{% endfor %}</select></td>
+                    <td><input class="form-control form-control-sm" name="item_material_descricao"></td>
+                    <td><input class="form-control form-control-sm" name="item_material_quantidade" value="1"></td>
+                    <td><input class="form-control form-control-sm item-material-valor" name="item_material_valor_unitario"></td>
+                    <td><button class="btn btn-sm btn-outline-danger remover-material" type="button"><i class="bi bi-trash"></i></button></td>
+                  </tr>
+                {% endif %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
       <div class="col-md-6"><label class="form-label">Medidas</label><textarea class="form-control" name="medidas" rows="5">{{ obj.medidas|default:'' }}</textarea></div>
       <div class="col-md-6"><label class="form-label">Observações técnicas</label><textarea class="form-control" name="observacoes_tecnicas" rows="5">{{ obj.observacoes_tecnicas|default:'' }}</textarea></div>
     </div>
@@ -91,6 +124,8 @@
   const clientes = Array.from(document.querySelectorAll('#clientes-lista option'));
   const itensServico = document.getElementById('itens-servico');
   const adicionarServico = document.getElementById('adicionar-servico');
+  const itensMaterial = document.getElementById('itens-material');
+  const adicionarMaterial = document.getElementById('adicionar-material');
 
   function atualizarParcelasOrcamento() {
     const parcelavel = formaOrcamento.value === 'CARTAO' || formaOrcamento.value === 'BOLETO';
@@ -152,5 +187,45 @@
 
   adicionarServico.addEventListener('click', novaLinhaServico);
   itensServico.querySelectorAll('tr').forEach(prepararLinha);
+
+  function preencherValorMaterial(linha, sempre = false) {
+    const select = linha.querySelector('.item-material');
+    const valor = linha.querySelector('.item-material-valor');
+    const selecionado = select.options[select.selectedIndex];
+    if (sempre || !valor.value) {
+      valor.value = selecionado?.dataset.valor || '';
+    }
+  }
+
+  function prepararLinhaMaterial(linha) {
+    const select = linha.querySelector('.item-material');
+    const remover = linha.querySelector('.remover-material');
+    select.addEventListener('change', () => preencherValorMaterial(linha, true));
+    remover.addEventListener('click', () => {
+      if (itensMaterial.querySelectorAll('tr').length > 1) {
+        linha.remove();
+      } else {
+        linha.querySelectorAll('input').forEach(input => {
+          input.value = input.name === 'item_material_quantidade' ? '1' : '';
+        });
+        linha.querySelector('.item-material').selectedIndex = 0;
+      }
+    });
+    preencherValorMaterial(linha);
+  }
+
+  function novaLinhaMaterial() {
+    const base = itensMaterial.querySelector('tr');
+    const linha = base.cloneNode(true);
+    linha.querySelectorAll('input').forEach(input => {
+      input.value = input.name === 'item_material_quantidade' ? '1' : '';
+    });
+    linha.querySelector('.item-material').selectedIndex = 0;
+    itensMaterial.appendChild(linha);
+    prepararLinhaMaterial(linha);
+  }
+
+  adicionarMaterial.addEventListener('click', novaLinhaMaterial);
+  itensMaterial.querySelectorAll('tr').forEach(prepararLinhaMaterial);
 </script>
 {% endblock %}
