@@ -1,0 +1,66 @@
+{% extends 'vendas/base.html' %}
+{% block title %}{{ titulo }}{% endblock %}
+{% block page_title %}<i class="bi bi-box-seam-fill me-2"></i>{{ titulo }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-md-8">
+<div class="card">
+  <div class="card-header bg-white py-3"><h6 class="mb-0 fw-bold">{{ titulo }}</h6></div>
+  <div class="card-body">
+    <form method="post">
+      {% csrf_token %}
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small">Código *</label>
+          <input type="text" name="codigo" class="form-control" value="{{ obj.codigo|default:'' }}" required maxlength="20">
+        </div>
+        <div class="col-md-8">
+          <label class="form-label fw-semibold small">Nome do Produto *</label>
+          <input type="text" name="nome" class="form-control" value="{{ obj.nome|default:'' }}" required maxlength="150">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold small">Categoria *</label>
+          <select name="categoria" class="form-select" required>
+            <option value="">Selecione...</option>
+            {% for cat in categorias %}
+            <option value="{{ cat.pk }}" {% if obj.categoria_id == cat.pk %}selected{% endif %}>{{ cat.nome }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold small">Unidade</label>
+          <select name="unidade" class="form-select">
+            <option value="UN" {% if obj.unidade == 'UN' %}selected{% endif %}>Unidade</option>
+            <option value="CX" {% if obj.unidade == 'CX' %}selected{% endif %}>Caixa</option>
+            <option value="PCT" {% if obj.unidade == 'PCT' %}selected{% endif %}>Pacote</option>
+            <option value="FD" {% if obj.unidade == 'FD' %}selected{% endif %}>Fardo</option>
+            <option value="LT" {% if obj.unidade == 'LT' %}selected{% endif %}>Litro</option>
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small">Preço de Custo (R$) *</label>
+          <input type="number" step="0.01" min="0.01" name="preco_custo" class="form-control" value="{{ obj.preco_custo|default:'' }}" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small">Preço de Venda (R$) *</label>
+          <input type="number" step="0.01" min="0.01" name="preco_venda" class="form-control" value="{{ obj.preco_venda|default:'' }}" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small">Estoque Mínimo</label>
+          <input type="number" step="0.001" min="0" name="estoque_minimo" class="form-control" value="{{ obj.estoque_minimo|default:'0' }}">
+        </div>
+        <div class="col-12">
+          <label class="form-label fw-semibold small">Descrição</label>
+          <textarea name="descricao" class="form-control" rows="2">{{ obj.descricao|default:'' }}</textarea>
+        </div>
+      </div>
+      <div class="mt-4 d-flex gap-2">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Salvar</button>
+        <a href="{% url 'produto_lista' %}" class="btn btn-outline-secondary">Cancelar</a>
+      </div>
+    </form>
+  </div>
+</div>
+</div>
+</div>
+{% endblock %}

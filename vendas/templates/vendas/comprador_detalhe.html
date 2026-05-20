@@ -1,0 +1,63 @@
+{% extends 'vendas/base.html' %}
+{% block title %}{{ comprador.nome }}{% endblock %}
+{% block page_title %}<i class="bi bi-person-fill me-2"></i>{{ comprador.nome }}{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-md-4">
+    <div class="card">
+      <div class="card-body">
+        <h6 class="fw-bold mb-3">Dados do Comprador</h6>
+        <dl class="row small mb-0">
+          <dt class="col-sm-4 text-muted">CPF</dt><dd class="col-sm-8">{{ comprador.cpf }}</dd>
+          <dt class="col-sm-4 text-muted">Telefone</dt><dd class="col-sm-8">{{ comprador.telefone|default:"-" }}</dd>
+          <dt class="col-sm-4 text-muted">E-mail</dt><dd class="col-sm-8">{{ comprador.email|default:"-" }}</dd>
+          <dt class="col-sm-4 text-muted">Cidade</dt><dd class="col-sm-8">{{ comprador.cidade }}{% if comprador.estado %}/{{ comprador.estado }}{% endif %}</dd>
+          <dt class="col-sm-4 text-muted">Cadastro</dt><dd class="col-sm-8">{{ comprador.data_cadastro|date:"d/m/Y" }}</dd>
+        </dl>
+      </div>
+    </div>
+    <div class="card mt-3">
+      <div class="card-body text-center">
+        <div class="row">
+          <div class="col-6 border-end">
+            <div class="fs-3 fw-bold text-primary">{{ comprador.quantidade_compras }}</div>
+            <div class="small text-muted">Compras</div>
+          </div>
+          <div class="col-6">
+            <div class="fs-5 fw-bold text-success">R$ {{ comprador.total_compras|floatformat:2 }}</div>
+            <div class="small text-muted">Total Gasto</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="mt-3 d-flex gap-2">
+      <a href="{% url 'comprador_editar' comprador.pk %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-pencil me-1"></i>Editar</a>
+      <a href="{% url 'venda_nova' %}?comprador={{ comprador.pk }}" class="btn btn-primary btn-sm"><i class="bi bi-cart-plus me-1"></i>Nova Venda</a>
+    </div>
+  </div>
+  <div class="col-md-8">
+    <div class="card">
+      <div class="card-header bg-white py-3"><h6 class="mb-0 fw-bold">Histórico de Compras</h6></div>
+      <div class="card-body p-0">
+        <table class="table table-sm table-hover mb-0">
+          <thead><tr><th>Nº</th><th>Data</th><th>Pagamento</th><th class="text-end">Total</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            {% for v in vendas %}
+            <tr>
+              <td><a href="{% url 'venda_detalhe' v.pk %}" class="fw-semibold text-decoration-none">#{{ v.numero }}</a></td>
+              <td>{{ v.data_venda|date:"d/m/Y H:i" }}</td>
+              <td>{{ v.forma_pagamento.nome }}</td>
+              <td class="text-end">R$ {{ v.total|floatformat:2 }}</td>
+              <td><span class="badge badge-status-{{ v.status }} rounded-pill px-2">{{ v.get_status_display }}</span></td>
+              <td><a href="{% url 'venda_cupom' v.pk %}" class="btn btn-sm btn-outline-secondary py-0"><i class="bi bi-receipt"></i></a></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="text-center text-muted py-3">Nenhuma compra registrada</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

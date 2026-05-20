@@ -1,0 +1,5 @@
+Django==5.0.4
+reportlab==4.2.5
+# Pillow é opcional (usado para upload de imagens de produtos)
+# Se tiver problemas ao instalar, pode remover esta linha - o sistema funciona sem ela
+Pillow==11.2.1

@@ -1,0 +1,31 @@
+{% extends 'vendas/base.html' %}
+{% block title %}Estoque{% endblock %}
+{% block page_title %}<i class="bi bi-archive-fill me-2"></i>Estoque Atual{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-end mb-3">
+  <a href="{% url 'estoque_entrada' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Registrar Entrada</a>
+</div>
+<div class="card">
+  <div class="card-body p-0">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>Código</th><th>Produto</th><th>Categoria</th><th class="text-end">Estoque</th><th class="text-end">Mínimo</th><th class="text-end">Custo</th><th class="text-end">Venda</th><th>Situação</th></tr></thead>
+      <tbody>
+        {% for p in produtos %}
+        <tr {% if p.estoque_baixo %}class="estoque-baixo"{% endif %}>
+          <td class="small text-muted">{{ p.codigo }}</td>
+          <td class="fw-semibold">{{ p.nome }}</td>
+          <td>{{ p.categoria.nome }}</td>
+          <td class="text-end {% if p.estoque_baixo %}fw-bold text-danger{% endif %}">{{ p.estoque_atual|floatformat:3 }} {{ p.get_unidade_display }}</td>
+          <td class="text-end text-muted">{{ p.estoque_minimo|floatformat:0 }}</td>
+          <td class="text-end">R$ {{ p.preco_custo|floatformat:2 }}</td>
+          <td class="text-end">R$ {{ p.preco_venda|floatformat:2 }}</td>
+          <td>{% if p.estoque_baixo %}<span class="badge bg-warning text-dark">Baixo</span>{% else %}<span class="badge bg-success">Normal</span>{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center text-muted py-4">Nenhum produto cadastrado</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

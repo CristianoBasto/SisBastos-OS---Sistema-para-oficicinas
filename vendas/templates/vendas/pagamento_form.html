@@ -1,0 +1,93 @@
+{% extends 'vendas/base.html' %}
+{% block title %}{{ titulo|default:"Novo Pagamento" }}{% endblock %}
+{% block page_title %}<i class="bi bi-cash-coin me-2"></i>{{ titulo|default:"Novo Pagamento" }}{% endblock %}
+{% block content %}
+<form method="post" class="card">
+  {% csrf_token %}
+  <div class="card-body">
+    {% if not obj %}
+    <div class="alert alert-info py-2">
+      São exibidas apenas ordens de serviço com status <strong>Finalizado</strong> ou <strong>Entregue</strong> e sem pagamento registrado, prontas para pagamento, nota fiscal e envio ao cliente.
+    </div>
+    {% endif %}
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="form-label">Ordem de Serviço</label>
+        {% if obj %}
+          <input type="hidden" name="ordem" value="{{ obj.ordem.pk }}">
+          <input class="form-control" value="#{{ obj.ordem.numero }} - {{ obj.ordem.cliente.nome }}" disabled>
+        {% else %}
+          <select class="form-select" name="ordem" required>
+            {% for o in ordens %}<option value="{{ o.pk }}" data-valor="{{ o.saldo_pendente|floatformat:2 }}" {% if ordem_inicial.pk == o.pk %}selected{% endif %}>#{{ o.numero }} - {{ o.cliente.nome }} - R$ {{ o.saldo_pendente|floatformat:2 }} pendente</option>{% endfor %}
+          </select>
+          {% if not ordens %}
+          <div class="form-text text-warning">Nenhuma ordem finalizada ou entregue disponível para pagamento.</div>
+          {% endif %}
+        {% endif %}
+      </div>
+      <div class="col-md-3"><label class="form-label">Data</label><input type="date" class="form-control" name="data_pagamento" value="{% if obj %}{{ obj.data_pagamento|date:'Y-m-d' }}{% else %}{{ hoje|date:'Y-m-d' }}{% endif %}"></div>
+      <div class="col-md-3">
+        <label class="form-label">Valor</label>
+        <input class="form-control" name="valor" value="{% if obj %}{{ obj.valor|floatformat:2 }}{% elif ordem_inicial %}{{ ordem_inicial.saldo_pendente|floatformat:2 }}{% endif %}" required>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label">Forma de pagamento</label>
+        <select class="form-select" name="forma_pagamento" id="forma-pagamento" required>
+          {% for v,l in forma_choices %}<option value="{{ v }}" {% if obj.forma_pagamento == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4" id="parcelas-campo" style="display:none;">
+        <label class="form-label">Parcelas</label>
+        <select class="form-select" name="parcelas" id="parcelas">
+          {% for n in parcelas_opcoes %}<option value="{{ n }}" {% if obj.parcelas == n %}selected{% endif %}>{{ n }}x</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4"><label class="form-label">Status</label><select class="form-select" name="status">{% for v,l in status_choices %}<option value="{{ v }}" {% if obj.status == v or not obj and v == 'PAGO' %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-12"><label class="form-label">Observações</label><textarea class="form-control" name="observacoes" rows="3">{{ obj.observacoes|default:'' }}</textarea></div>
+    </div>
+  </div>
+  <div class="card-footer bg-white d-flex gap-2 justify-content-end">
+    {% if obj %}
+      <a class="btn btn-outline-danger me-auto" href="{% url 'pagamento_excluir' obj.pk %}"><i class="bi bi-trash"></i> Excluir</a>
+      <a class="btn btn-outline-secondary" href="{% url 'ordem_detalhe' obj.ordem.pk %}">Cancelar</a>
+    {% else %}
+      <a class="btn btn-outline-secondary" href="{% url 'pagamento_lista' %}">Cancelar</a>
+    {% endif %}
+    <button class="btn btn-primary"><i class="bi bi-check2"></i> {% if obj %}Salvar{% else %}Registrar{% endif %}</button>
+  </div>
+</form>
+<script>
+  const forma = document.getElementById('forma-pagamento');
+  const parcelasCampo = document.getElementById('parcelas-campo');
+  const parcelas = document.getElementById('parcelas');
+  const ordemSelect = document.querySelector('select[name="ordem"]');
+  const valorInput = document.querySelector('input[name="valor"]');
+
+  function atualizarParcelas() {
+    const parcelavel = forma.value === 'CARTAO' || forma.value === 'BOLETO';
+    parcelasCampo.style.display = parcelavel ? '' : 'none';
+    if (!parcelavel) {
+      parcelas.value = '1';
+    }
+  }
+
+  forma.addEventListener('change', atualizarParcelas);
+  atualizarParcelas();
+
+  function preencherValorDaOrdem() {
+    if (!ordemSelect || !valorInput || valorInput.value) {
+      return;
+    }
+    const selecionada = ordemSelect.options[ordemSelect.selectedIndex];
+    valorInput.value = selecionada?.dataset.valor || '';
+  }
+
+  if (ordemSelect) {
+    ordemSelect.addEventListener('change', () => {
+      const selecionada = ordemSelect.options[ordemSelect.selectedIndex];
+      valorInput.value = selecionada?.dataset.valor || '';
+    });
+    preencherValorDaOrdem();
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,90 @@
+{% extends 'vendas/base.html' %}
+{% block title %}OS #{{ ordem.numero }}{% endblock %}
+{% block page_title %}<i class="bi bi-clipboard-check me-2"></i>OS #{{ ordem.numero }}{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <strong>{{ ordem.titulo }}</strong>
+        <div class="d-flex gap-2">
+          <a href="{% url 'ordem_orcamento_pdf' ordem.pk %}" target="_blank" class="btn btn-sm btn-warning"><i class="bi bi-filetype-pdf"></i> Orçamento PDF</a>
+          {% if not ordem.pagamento_registrado and ordem.status == 'FINALIZADO' or not ordem.pagamento_registrado and ordem.status == 'ENTREGUE' %}
+          <a href="{% url 'pagamento_ordem_novo' ordem.pk %}" class="btn btn-sm btn-success"><i class="bi bi-cash"></i> Pagamento</a>
+          {% endif %}
+          {% if not ordem.pagamento_registrado %}
+          <a href="{% url 'ordem_editar' ordem.pk %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i> Editar</a>
+          {% endif %}
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-6"><span class="text-muted">Cliente</span><div><a href="{% url 'cliente_detalhe' ordem.cliente.pk %}">#{{ ordem.cliente.codigo }} - {{ ordem.cliente.nome }}</a></div></div>
+          <div class="col-md-6"><span class="text-muted">Serviço/Peça</span><div>{{ ordem.servico.nome }}</div></div>
+          <div class="col-md-4"><span class="text-muted">Status</span><div><span class="badge badge-status-{{ ordem.status }}">{{ ordem.get_status_display }}</span></div></div>
+          <div class="col-md-4"><span class="text-muted">Prioridade</span><div><span class="badge badge-prioridade-{{ ordem.prioridade }}">{{ ordem.get_prioridade_display }}</span></div></div>
+          <div class="col-md-4"><span class="text-muted">Prazo</span><div>{{ ordem.prazo_entrega|date:"d/m/Y"|default:"Sem prazo" }}</div></div>
+          <div class="col-md-6"><span class="text-muted">Medidas</span><div class="border rounded p-2 bg-light">{{ ordem.medidas|linebreaksbr|default:"-" }}</div></div>
+          <div class="col-md-6"><span class="text-muted">Observações técnicas</span><div class="border rounded p-2 bg-light">{{ ordem.observacoes_tecnicas|linebreaksbr|default:"-" }}</div></div>
+          {% if ordem.desenho_referencia %}<div class="col-12"><a href="{{ ordem.desenho_referencia.url }}" target="_blank"><i class="bi bi-paperclip"></i> Abrir desenho/referência</a></div>{% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="card mb-3">
+      <div class="card-header bg-white"><strong>Serviços do orçamento</strong></div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0 align-middle">
+          <thead><tr><th>Serviço</th><th>Descrição</th><th class="text-end">Qtd</th><th class="text-end">Valor unit.</th><th class="text-end">Subtotal</th></tr></thead>
+          <tbody>
+            {% for item in ordem.itens_servico.all %}
+            <tr>
+              <td>{{ item.servico.nome }}</td>
+              <td>{{ item.descricao|default:"-" }}</td>
+              <td class="text-end">{{ item.quantidade|floatformat:2 }}</td>
+              <td class="text-end">R$ {{ item.valor_unitario|floatformat:2 }}</td>
+              <td class="text-end">R$ {{ item.subtotal|floatformat:2 }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-3">Nenhum serviço adicional cadastrado</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header bg-white"><strong>Pagamentos</strong></div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0"><thead><tr><th>Data</th><th>Forma</th><th>Parcelas</th><th>Status</th><th class="text-end">Valor</th><th></th></tr></thead><tbody>
+          {% for p in pagamentos %}<tr><td>{{ p.data_pagamento|date:"d/m/Y" }}</td><td>{{ p.get_forma_pagamento_display }}</td><td>{{ p.parcelas }}x</td><td><span class="badge badge-status-{{ p.status }}">{{ p.get_status_display }}</span></td><td class="text-end">R$ {{ p.valor|floatformat:2 }}</td><td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{% url 'pagamento_editar' p.pk %}"><i class="bi bi-pencil"></i></a></td></tr>
+          {% empty %}<tr><td colspan="6" class="text-center text-muted py-3">Nenhum pagamento registrado</td></tr>{% endfor %}
+        </tbody></table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-header bg-white"><strong>Orçamento</strong></div>
+      <div class="card-body">
+        <div class="d-flex justify-content-between"><span>Serviços</span><strong>R$ {{ ordem.valor_servicos_total|floatformat:2 }}</strong></div>
+        <div class="d-flex justify-content-between"><span>Material</span><strong>R$ {{ ordem.custo_material|floatformat:2 }}</strong></div>
+        <div class="d-flex justify-content-between"><span>Terceiros</span><strong>R$ {{ ordem.custo_terceiros|floatformat:2 }}</strong></div>
+        <div class="d-flex justify-content-between"><span>Margem</span><strong>{{ ordem.margem_percentual|floatformat:2 }}%</strong></div>
+        <div class="d-flex justify-content-between"><span>Desconto</span><strong>R$ {{ ordem.desconto|floatformat:2 }}</strong></div>
+        {% if ordem.desconto_avista %}
+        <div class="d-flex justify-content-between text-success"><span>Desconto à vista (10%)</span><strong>- R$ {{ ordem.desconto_avista|floatformat:2 }}</strong></div>
+        {% endif %}
+        <hr>
+        <div class="d-flex justify-content-between fs-5"><span>Total</span><strong>R$ {{ ordem.valor_total|floatformat:2 }}</strong></div>
+        <hr>
+        <div class="d-flex justify-content-between"><span>Forma do orçamento</span><strong>{{ ordem.get_forma_pagamento_orcamento_display }}</strong></div>
+        {% if ordem.forma_pagamento_orcamento == 'CARTAO' or ordem.forma_pagamento_orcamento == 'BOLETO' %}
+        <div class="d-flex justify-content-between"><span>Parcelamento</span><strong>{{ ordem.parcelas_orcamento }}x de R$ {{ ordem.valor_parcela_orcamento|floatformat:2 }}</strong></div>
+        {% endif %}
+        <hr>
+        <div class="d-flex justify-content-between text-success"><span>Pago</span><strong>R$ {{ ordem.saldo_pago|floatformat:2 }}</strong></div>
+        <div class="d-flex justify-content-between text-danger"><span>Pendente</span><strong>R$ {{ ordem.saldo_pendente|floatformat:2 }}</strong></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,105 @@
+from django.contrib import admin
+from .models import (
+    Comprador, Categoria, Produto, EntradaEstoque,
+    Venda, ItemVenda, FormaPagamento,
+    Cliente, ServicoPeca, OrdemServico, OrdemServicoItem, Pagamento
+)
+
+
+@admin.register(Comprador)
+class CompradorAdmin(admin.ModelAdmin):
+    list_display = ['nome', 'cpf', 'telefone', 'cidade', 'ativo', 'data_cadastro']
+    list_filter = ['ativo', 'estado']
+    search_fields = ['nome', 'cpf', 'telefone']
+
+
+@admin.register(Categoria)
+class CategoriaAdmin(admin.ModelAdmin):
+    list_display = ['nome', 'descricao']
+    search_fields = ['nome']
+
+
+class ItemVendaInline(admin.TabularInline):
+    model = ItemVenda
+    extra = 0
+    readonly_fields = ['subtotal']
+
+
+@admin.register(Produto)
+class ProdutoAdmin(admin.ModelAdmin):
+    list_display = ['codigo', 'nome', 'categoria', 'preco_venda', 'estoque_atual', 'ativo']
+    list_filter = ['categoria', 'ativo', 'unidade']
+    search_fields = ['nome', 'codigo']
+
+
+@admin.register(EntradaEstoque)
+class EntradaEstoqueAdmin(admin.ModelAdmin):
+    list_display = ['produto', 'quantidade', 'preco_custo', 'fornecedor', 'data_entrada', 'usuario']
+    list_filter = ['data_entrada']
+    search_fields = ['produto__nome', 'fornecedor', 'nota_fiscal']
+    readonly_fields = ['data_entrada']
+
+
+@admin.register(FormaPagamento)
+class FormaPagamentoAdmin(admin.ModelAdmin):
+    list_display = ['nome', 'ativo']
+
+
+@admin.register(Venda)
+class VendaAdmin(admin.ModelAdmin):
+    list_display = ['numero', 'comprador', 'total', 'status', 'forma_pagamento', 'data_venda']
+    list_filter = ['status', 'forma_pagamento', 'data_venda']
+    search_fields = ['numero', 'comprador__nome']
+    readonly_fields = ['numero', 'data_venda', 'subtotal', 'total']
+    inlines = [ItemVendaInline]
+
+
+@admin.register(ItemVenda)
+class ItemVendaAdmin(admin.ModelAdmin):
+    list_display = ['venda', 'produto', 'quantidade', 'preco_unitario', 'subtotal']
+
+
+@admin.register(Cliente)
+class ClienteAdmin(admin.ModelAdmin):
+    list_display = ['nome', 'documento', 'responsavel', 'telefone', 'cidade', 'ativo', 'data_cadastro']
+    list_filter = ['ativo', 'cidade']
+    search_fields = ['nome', 'documento', 'responsavel', 'telefone', 'email']
+
+
+@admin.register(ServicoPeca)
+class ServicoPecaAdmin(admin.ModelAdmin):
+    list_display = ['codigo', 'nome', 'valor_base', 'tempo_estimado_horas', 'ativo']
+    list_filter = ['ativo']
+    search_fields = ['codigo', 'nome', 'descricao']
+
+
+class PagamentoInline(admin.TabularInline):
+    model = Pagamento
+    extra = 0
+
+
+class OrdemServicoItemInline(admin.TabularInline):
+    model = OrdemServicoItem
+    extra = 0
+
+
+@admin.register(OrdemServico)
+class OrdemServicoAdmin(admin.ModelAdmin):
+    list_display = ['numero', 'cliente', 'titulo', 'status', 'prioridade', 'prazo_entrega', 'valor_total']
+    list_filter = ['status', 'prioridade', 'prazo_entrega']
+    search_fields = ['numero', 'cliente__nome', 'titulo', 'servico__nome']
+    readonly_fields = ['valor_total', 'data_abertura']
+    inlines = [OrdemServicoItemInline, PagamentoInline]
+
+
+@admin.register(OrdemServicoItem)
+class OrdemServicoItemAdmin(admin.ModelAdmin):
+    list_display = ['ordem', 'servico', 'quantidade', 'valor_unitario']
+    search_fields = ['ordem__numero', 'servico__nome', 'descricao']
+
+
+@admin.register(Pagamento)
+class PagamentoAdmin(admin.ModelAdmin):
+    list_display = ['ordem', 'data_pagamento', 'forma_pagamento', 'parcelas', 'valor', 'status']
+    list_filter = ['status', 'forma_pagamento', 'data_pagamento']
+    search_fields = ['ordem__numero', 'ordem__cliente__nome']

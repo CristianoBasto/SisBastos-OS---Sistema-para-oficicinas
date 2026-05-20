@@ -1,0 +1,36 @@
+{% extends 'vendas/base.html' %}
+{% load static %}
+{% block auth_content %}
+<div class="min-vh-100 d-flex align-items-center justify-content-center" style="background: linear-gradient(135deg, #1a3a5c 0%, #e8a020 100%);">
+  <div class="card shadow-lg" style="width: 360px; border-radius: 16px; overflow: hidden;">
+    <div class="text-center p-4" style="background: #08090b;">
+      <img src="{% static 'vendas/logo_tornearia.png' %}" alt="G2 Torneadora" style="display:block; width:100%; max-width:300px; height:auto; object-fit:contain; margin:auto;">
+    </div>
+    <div class="card-body p-4">
+      {% for msg in messages %}
+        <div class="alert alert-danger py-2 text-center small">{{ msg }}</div>
+      {% endfor %}
+      <form method="post">
+        {% csrf_token %}
+        <div class="mb-3">
+          <label class="form-label fw-semibold small">Usuário</label>
+          <div class="input-group">
+            <span class="input-group-text"><i class="bi bi-person"></i></span>
+            <input type="text" name="username" class="form-control" placeholder="Seu usuário" required autofocus>
+          </div>
+        </div>
+        <div class="mb-4">
+          <label class="form-label fw-semibold small">Senha</label>
+          <div class="input-group">
+            <span class="input-group-text"><i class="bi bi-lock"></i></span>
+            <input type="password" name="password" class="form-control" placeholder="Sua senha" required>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-warning w-100 fw-bold">
+          <i class="bi bi-box-arrow-in-right me-1"></i> Entrar
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

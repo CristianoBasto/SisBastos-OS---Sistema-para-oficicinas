@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}Gestão de Tornearia{% endblock %}</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<style>
+  :root {
+    --cor-primaria: #1a3a5c;
+    --cor-secundaria: #e8a020;
+    --cor-sidebar: #152d47;
+    --sidebar-w: 240px;
+  }
+  body { background: #e2ecf5; font-family: 'Segoe UI', sans-serif; }
+  .sidebar {
+    width: var(--sidebar-w); min-height: 100vh; background: var(--cor-sidebar);
+    position: fixed; top: 0; left: 0; z-index: 100; display: flex; flex-direction: column;
+    box-shadow: 2px 0 8px rgba(0,0,0,.25);
+  }
+  .sidebar-brand {
+    padding: .8rem 1rem; background: #08090b;
+    border-bottom: 2px solid var(--cor-secundaria);
+  }
+  .sidebar-logo { display: block; width: 100%; height: auto; max-height: 92px; object-fit: contain; }
+  .sidebar-nav { flex: 1; padding: .5rem 0; overflow-y: auto; }
+  .sidebar-nav .nav-link {
+    color: rgba(255,255,255,.75); padding: .55rem 1.2rem;
+    font-size: .875rem; display: flex; align-items: center; gap: .6rem;
+    border-radius: 0; transition: all .15s;
+  }
+  .sidebar-nav .nav-link:hover, .sidebar-nav .nav-link.active {
+    color: #fff; background: rgba(255,255,255,.1);
+    border-left: 3px solid var(--cor-secundaria); padding-left: calc(1.2rem - 3px);
+  }
+  .sidebar-nav .nav-link .bi { font-size: 1rem; width: 18px; }
+  .sidebar-section {
+    padding: .4rem 1rem .2rem; font-size: .7rem; font-weight: 600;
+    text-transform: uppercase; color: rgba(255,255,255,.4); letter-spacing: 1px;
+  }
+  .main-content { margin-left: var(--sidebar-w); padding: 0; min-height: 100vh; }
+  .topbar {
+    background: #fff; padding: .75rem 1.5rem; border-bottom: 1px solid #e0e7ef;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 50; box-shadow: 0 1px 4px rgba(0,0,0,.06);
+  }
+  .content-area { padding: 1.5rem; }
+  .card { border: none; box-shadow: 0 1px 6px rgba(0,0,0,.08); border-radius: 10px; }
+  .card-header { border-radius: 10px 10px 0 0 !important; }
+  .stat-card {
+    background: #fff; border-radius: 12px; padding: 1.2rem 1.5rem;
+    box-shadow: 0 1px 6px rgba(0,0,0,.08); border-left: 4px solid var(--cor-secundaria);
+  }
+  .stat-card .stat-value { font-size: 1.7rem; font-weight: 700; color: var(--cor-primaria); }
+  .stat-card .stat-label { font-size: .8rem; color: #6c757d; }
+  .stat-card .stat-icon { font-size: 2rem; color: var(--cor-secundaria); opacity: .7; }
+  .badge-status-PAGO, .badge-status-ENTREGUE, .badge-status-FINALIZADO { background: #d1fae5; color: #065f46; }
+  .badge-status-ABERTO, .badge-status-ORCAMENTO, .badge-status-PENDENTE { background: #fef3c7; color: #92400e; }
+  .badge-status-CANCELADO { background: #fee2e2; color: #991b1b; }
+  .badge-status-PARCIAL, .badge-status-APROVADO, .badge-status-PRODUCAO { background: #dbeafe; color: #1e40af; }
+  .badge-status-AGUARDANDO_MATERIAL { background: #ede9fe; color: #5b21b6; }
+  .badge-prioridade-BAIXA { background: #e2e8f0; color: #475569; }
+  .badge-prioridade-NORMAL { background: #dbeafe; color: #1e40af; }
+  .badge-prioridade-ALTA { background: #ffedd5; color: #9a3412; }
+  .badge-prioridade-URGENTE { background: #fee2e2; color: #991b1b; }
+  .btn-primary { background: var(--cor-primaria); border-color: var(--cor-primaria); }
+  .btn-primary:hover { background: #122e4d; border-color: #122e4d; }
+  .btn-warning { background: var(--cor-secundaria); border-color: var(--cor-secundaria); color: #fff; }
+  .table th { background: #f8fafc; font-size: .8rem; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: .5px; }
+  .estoque-baixo { background: #fff7ed !important; }
+  @media print { .sidebar, .topbar, .no-print { display: none !important; } .main-content { margin-left: 0; } }
+</style>
+{% block extra_css %}{% endblock %}
+</head>
+<body>
+
+{% if user.is_authenticated %}
+<div class="sidebar">
+  <div class="sidebar-brand">
+    <img class="sidebar-logo" src="{% static 'vendas/logo_tornearia.png' %}" alt="G2 Torneadora">
+  </div>
+  <nav class="sidebar-nav">
+    <div class="sidebar-section">Principal</div>
+    <a href="{% url 'dashboard' %}" class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+      <i class="bi bi-speedometer2"></i> Painel
+    </a>
+
+    <div class="sidebar-section mt-2">Cadastros</div>
+    <a href="{% url 'cliente_lista' %}" class="nav-link {% if 'cliente' in request.resolver_match.url_name %}active{% endif %}">
+      <i class="bi bi-people-fill"></i> Clientes
+    </a>
+    <a href="{% url 'servico_lista' %}" class="nav-link {% if 'servico' in request.resolver_match.url_name %}active{% endif %}">
+      <i class="bi bi-tools"></i> Serviços/Peças
+    </a>
+
+    <div class="sidebar-section mt-2">Produção</div>
+    <a href="{% url 'ordem_nova' %}" class="nav-link {% if request.resolver_match.url_name == 'ordem_nova' %}active{% endif %}">
+      <i class="bi bi-plus-square-fill"></i> Nova OS
+    </a>
+    <a href="{% url 'ordem_lista' %}" class="nav-link {% if 'ordem' in request.resolver_match.url_name %}active{% endif %}">
+      <i class="bi bi-clipboard-check"></i> Ordens
+    </a>
+
+    <div class="sidebar-section mt-2">Financeiro</div>
+    <a href="{% url 'pagamento_novo' %}" class="nav-link {% if request.resolver_match.url_name == 'pagamento_novo' %}active{% endif %}">
+      <i class="bi bi-cash-coin"></i> Novo Pagamento
+    </a>
+    <a href="{% url 'pagamento_lista' %}" class="nav-link {% if request.resolver_match.url_name == 'pagamento_lista' %}active{% endif %}">
+      <i class="bi bi-receipt"></i> Pagamentos
+    </a>
+    <a href="{% url 'relatorio_tornearia' %}" class="nav-link {% if request.resolver_match.url_name == 'relatorio_tornearia' %}active{% endif %}">
+      <i class="bi bi-bar-chart-fill"></i> Relatórios
+    </a>
+
+    <div class="sidebar-section mt-2">Sistema</div>
+    <a href="/admin/" class="nav-link" target="_blank">
+      <i class="bi bi-gear-fill"></i> Admin
+    </a>
+    <a href="{% url 'logout' %}" class="nav-link">
+      <i class="bi bi-box-arrow-right"></i> Sair
+    </a>
+  </nav>
+</div>
+
+<div class="main-content">
+  <div class="topbar">
+    <div class="fw-semibold text-secondary" style="font-size:.9rem;">
+      {% block page_title %}{% endblock %}
+    </div>
+    <div class="d-flex align-items-center gap-3">
+      <span class="text-secondary" style="font-size:.85rem;"><i class="bi bi-person-circle me-1"></i>{{ user.get_full_name|default:user.username | capfirst }}</span>
+    </div>
+  </div>
+  <div class="content-area">
+    {% for msg in messages %}
+      <div class="alert alert-{% if msg.tags == 'error' %}danger{% else %}{{ msg.tags }}{% endif %} alert-dismissible fade show" role="alert">
+        {{ msg }} <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      </div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </div>
+</div>
+{% else %}
+  {% block auth_content %}{% endblock %}
+{% endif %}
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

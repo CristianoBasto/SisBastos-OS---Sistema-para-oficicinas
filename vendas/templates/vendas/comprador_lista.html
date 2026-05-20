@@ -1,0 +1,43 @@
+{% extends 'vendas/base.html' %}
+{% block title %}Compradores{% endblock %}
+{% block page_title %}<i class="bi bi-people-fill me-2"></i>Compradores{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <form class="d-flex gap-2" method="get">
+    <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Buscar por nome, CPF..." style="width:260px;">
+    <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-search"></i></button>
+  </form>
+  <a href="{% url 'comprador_novo' %}" class="btn btn-primary btn-sm"><i class="bi bi-person-plus-fill me-1"></i>Novo Comprador</a>
+</div>
+<div class="card">
+  <div class="card-body p-0">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>Nome</th><th>CPF</th><th>Telefone</th><th>Cidade/UF</th><th>Compras</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        {% for c in page %}
+        <tr>
+          <td><a href="{% url 'comprador_detalhe' c.pk %}" class="fw-semibold text-decoration-none">{{ c.nome }}</a></td>
+          <td>{{ c.cpf }}</td>
+          <td>{{ c.telefone|default:"-" }}</td>
+          <td>{{ c.cidade }}{% if c.estado %}/{{ c.estado }}{% endif %}</td>
+          <td>{{ c.quantidade_compras }}</td>
+          <td>{% if c.ativo %}<span class="badge bg-success">Ativo</span>{% else %}<span class="badge bg-secondary">Inativo</span>{% endif %}</td>
+          <td><a href="{% url 'comprador_editar' c.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i></a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted py-4">Nenhum comprador encontrado</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page.has_other_pages %}
+  <div class="card-footer bg-white">
+    <nav><ul class="pagination pagination-sm mb-0 justify-content-center">
+      {% if page.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ page.previous_page_number }}&q={{ q }}">«</a></li>{% endif %}
+      <li class="page-item disabled"><a class="page-link">{{ page.number }} / {{ page.paginator.num_pages }}</a></li>
+      {% if page.has_next %}<li class="page-item"><a class="page-link" href="?page={{ page.next_page_number }}&q={{ q }}">»</a></li>{% endif %}
+    </ul></nav>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

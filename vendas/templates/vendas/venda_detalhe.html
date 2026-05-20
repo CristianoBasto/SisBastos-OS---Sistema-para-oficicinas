@@ -1,0 +1,66 @@
+{% extends 'vendas/base.html' %}
+{% block title %}Venda #{{ venda.numero }}{% endblock %}
+{% block page_title %}<i class="bi bi-receipt me-2"></i>Venda #{{ venda.numero }}{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-md-4">
+    <div class="card mb-3">
+      <div class="card-body">
+        <h6 class="fw-bold mb-3">Dados da Venda</h6>
+        <dl class="row small mb-0">
+          <dt class="col-sm-5 text-muted">Número</dt><dd class="col-sm-7 fw-bold">#{{ venda.numero }}</dd>
+          <dt class="col-sm-5 text-muted">Data</dt><dd class="col-sm-7">{{ venda.data_venda|date:"d/m/Y H:i" }}</dd>
+          <dt class="col-sm-5 text-muted">Cliente</dt><dd class="col-sm-7"><a href="{% url 'comprador_detalhe' venda.comprador.pk %}" class="text-decoration-none">{{ venda.comprador.nome }}</a></dd>
+          <dt class="col-sm-5 text-muted">Pagamento</dt><dd class="col-sm-7">{{ venda.forma_pagamento.nome }}</dd>
+          <dt class="col-sm-5 text-muted">Vendedor</dt><dd class="col-sm-7">{{ venda.usuario.get_full_name|default:venda.usuario.username|default:"-" }}</dd>
+          <dt class="col-sm-5 text-muted">Status</dt>
+          <dd class="col-sm-7"><span class="badge badge-status-{{ venda.status }} rounded-pill px-2">{{ venda.get_status_display }}</span></dd>
+        </dl>
+      </div>
+    </div>
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="d-flex justify-content-between mb-2 small"><span class="text-muted">Subtotal</span><span>R$ {{ venda.subtotal|floatformat:2 }}</span></div>
+        {% if venda.desconto > 0 %}<div class="d-flex justify-content-between mb-2 small"><span class="text-muted">Desconto</span><span class="text-danger">- R$ {{ venda.desconto|floatformat:2 }}</span></div>{% endif %}
+        <hr class="my-2">
+        <div class="d-flex justify-content-between fw-bold"><span>Total</span><span class="text-primary fs-5">R$ {{ venda.total|floatformat:2 }}</span></div>
+      </div>
+    </div>
+    <div class="d-flex flex-column gap-2">
+      <a href="{% url 'venda_cupom' venda.pk %}" class="btn btn-outline-primary"><i class="bi bi-receipt me-1"></i>Ver Cupom</a>
+      <a href="{% url 'venda_cupom_pdf' venda.pk %}" class="btn btn-outline-secondary" target="_blank"><i class="bi bi-file-pdf me-1"></i>Baixar PDF</a>
+      {% if venda.status != 'CANCELADO' %}
+      <form method="post" action="{% url 'venda_cancelar' venda.pk %}" onsubmit="return confirm('Cancelar esta venda e reverter o estoque?')">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-outline-danger w-100"><i class="bi bi-x-circle me-1"></i>Cancelar Venda</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-md-8">
+    <div class="card">
+      <div class="card-header bg-white py-3"><h6 class="mb-0 fw-bold">Itens da Venda</h6></div>
+      <div class="card-body p-0">
+        <table class="table table-hover mb-0">
+          <thead><tr><th>Produto</th><th class="text-end">Qtd</th><th class="text-end">Preço Unit.</th><th class="text-end">Subtotal</th></tr></thead>
+          <tbody>
+            {% for item in itens %}
+            <tr>
+              <td class="fw-semibold">{{ item.produto.nome }}</td>
+              <td class="text-end">{{ item.quantidade|floatformat:3 }} {{ item.produto.get_unidade_display }}</td>
+              <td class="text-end">R$ {{ item.preco_unitario|floatformat:2 }}</td>
+              <td class="text-end fw-bold">R$ {{ item.subtotal|floatformat:2 }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% if venda.observacoes %}
+    <div class="card mt-3">
+      <div class="card-body small"><strong>Observações:</strong> {{ venda.observacoes }}</div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

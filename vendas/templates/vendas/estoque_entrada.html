@@ -1,0 +1,78 @@
+{% extends 'vendas/base.html' %}
+{% block title %}Entrada de Estoque{% endblock %}
+{% block page_title %}<i class="bi bi-box-arrow-in-down me-2"></i>Entrada de Estoque{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-md-5">
+    <div class="card">
+      <div class="card-header bg-white py-3"><h6 class="mb-0 fw-bold">Registrar Entrada</h6></div>
+      <div class="card-body">
+        <form method="post">
+          {% csrf_token %}
+          <div class="mb-3">
+            <label class="form-label fw-semibold small">Produto *</label>
+            <select name="produto" class="form-select" required>
+              <option value="">Selecione o produto...</option>
+              {% for p in produtos %}
+              <option value="{{ p.pk }}">{{ p.codigo }} - {{ p.nome }} (Estoque: {{ p.estoque_atual|floatformat:0 }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label class="form-label fw-semibold small">Quantidade *</label>
+              <input type="number" step="0.001" min="0.001" name="quantidade" class="form-control" required>
+            </div>
+            <div class="col-6">
+              <label class="form-label fw-semibold small">Preço de Custo *</label>
+              <div class="input-group">
+                <span class="input-group-text small">R$</span>
+                <input type="number" step="0.01" min="0.01" name="preco_custo" class="form-control" required>
+              </div>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold small">Fornecedor</label>
+            <input type="text" name="fornecedor" class="form-control" placeholder="Nome do fornecedor">
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold small">Nota Fiscal</label>
+            <input type="text" name="nota_fiscal" class="form-control" placeholder="Número da NF">
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold small">Observações</label>
+            <textarea name="observacoes" class="form-control" rows="2"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary w-100">
+            <i class="bi bi-plus-circle me-1"></i>Registrar Entrada
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-7">
+    <div class="card">
+      <div class="card-header bg-white py-3"><h6 class="mb-0 fw-bold">Últimas Entradas</h6></div>
+      <div class="card-body p-0">
+        <table class="table table-sm table-hover mb-0">
+          <thead><tr><th>Data</th><th>Produto</th><th class="text-end">Qtd</th><th class="text-end">Custo</th><th>Fornecedor</th></tr></thead>
+          <tbody>
+            {% for e in historico %}
+            <tr>
+              <td class="small">{{ e.data_entrada|date:"d/m/Y H:i" }}</td>
+              <td>{{ e.produto.nome|truncatechars:25 }}</td>
+              <td class="text-end">{{ e.quantidade|floatformat:0 }}</td>
+              <td class="text-end">R$ {{ e.preco_custo|floatformat:2 }}</td>
+              <td>{{ e.fornecedor|default:"-"|truncatechars:18 }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-3">Nenhuma entrada registrada</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

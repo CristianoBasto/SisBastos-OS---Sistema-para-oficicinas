@@ -1,0 +1,60 @@
+{% extends 'vendas/base.html' %}
+{% block title %}{{ titulo }}{% endblock %}
+{% block page_title %}<i class="bi bi-person-fill me-2"></i>{{ titulo }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-md-8">
+<div class="card">
+  <div class="card-header bg-white py-3"><h6 class="mb-0 fw-bold">{{ titulo }}</h6></div>
+  <div class="card-body">
+    <form method="post">
+      {% csrf_token %}
+      <div class="row g-3">
+        <div class="col-md-8">
+          <label class="form-label fw-semibold small">Nome Completo *</label>
+          <input type="text" name="nome" class="form-control" value="{{ obj.nome|default:'' }}" required maxlength="150">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small">CPF *</label>
+          <input type="text" name="cpf" class="form-control" value="{{ obj.cpf|default:'' }}" required placeholder="000.000.000-00">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold small">Telefone</label>
+          <input type="text" name="telefone" class="form-control" value="{{ obj.telefone|default:'' }}" placeholder="(00) 00000-0000">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label fw-semibold small">E-mail</label>
+          <input type="email" name="email" class="form-control" value="{{ obj.email|default:'' }}">
+        </div>
+        <div class="col-12">
+          <label class="form-label fw-semibold small">Endereço</label>
+          <input type="text" name="endereco" class="form-control" value="{{ obj.endereco|default:'' }}">
+        </div>
+        <div class="col-md-8">
+          <label class="form-label fw-semibold small">Cidade</label>
+          <input type="text" name="cidade" class="form-control" value="{{ obj.cidade|default:'' }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-semibold small">UF</label>
+          <select name="estado" class="form-select">
+            <option value="">-</option>
+            {% for uf in estados %}
+            <option value="{{ uf }}" {% if obj.estado == uf %}selected{% endif %}>{{ uf }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12">
+          <label class="form-label fw-semibold small">Observações</label>
+          <textarea name="observacoes" class="form-control" rows="2">{{ obj.observacoes|default:'' }}</textarea>
+        </div>
+      </div>
+      <div class="mt-4 d-flex gap-2">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Salvar</button>
+        <a href="{% url 'comprador_lista' %}" class="btn btn-outline-secondary">Cancelar</a>
+      </div>
+    </form>
+  </div>
+</div>
+</div>
+</div>
+{% endblock %}

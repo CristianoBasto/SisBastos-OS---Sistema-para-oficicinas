@@ -1,0 +1,20 @@
+{% extends 'vendas/base.html' %}
+{% block title %}Relatórios{% endblock %}
+{% block page_title %}<i class="bi bi-bar-chart-fill me-2"></i>Relatórios{% endblock %}
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="stat-card"><div class="stat-label">Faturamento</div><div class="stat-value">R$ {{ totais.faturamento|floatformat:2|default:"0.00" }}</div><small>{{ totais.qtd_ordens|default:0 }} ordens</small></div></div>
+  <div class="col-md-3"><div class="stat-card" style="border-left-color:#10b981;"><div class="stat-label">Recebido</div><div class="stat-value">R$ {{ recebido.total|floatformat:2|default:"0.00" }}</div><small>{{ recebido.qtd|default:0 }} pagamentos</small></div></div>
+  <div class="col-md-3"><div class="stat-card" style="border-left-color:#f97316;"><div class="stat-label">Custos materiais</div><div class="stat-value">R$ {{ totais.custo_material|floatformat:2|default:"0.00" }}</div></div></div>
+  <div class="col-md-3"><div class="stat-card" style="border-left-color:#8b5cf6;"><div class="stat-label">Custos terceiros</div><div class="stat-value">R$ {{ totais.custo_terceiros|floatformat:2|default:"0.00" }}</div></div></div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-4"><div class="card h-100"><div class="card-header bg-white"><strong>Serviços por status</strong></div><div class="card-body p-0"><table class="table table-sm mb-0"><thead><tr><th>Status</th><th class="text-end">Qtd</th><th class="text-end">Total</th></tr></thead><tbody>{% for s in status_resumo %}<tr><td>{{ s.status }}</td><td class="text-end">{{ s.qtd }}</td><td class="text-end">R$ {{ s.total|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="3" class="text-center text-muted py-3">Sem dados</td></tr>{% endfor %}</tbody></table></div></div></div>
+  <div class="col-lg-4"><div class="card h-100"><div class="card-header bg-white"><strong>Clientes por faturamento</strong></div><div class="card-body p-0"><table class="table table-sm mb-0"><thead><tr><th>Cliente</th><th class="text-end">OS</th><th class="text-end">Total</th></tr></thead><tbody>{% for c in clientes_ranking %}<tr><td>{{ c.nome }}</td><td class="text-end">{{ c.qtd_ordens }}</td><td class="text-end">R$ {{ c.total|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="3" class="text-center text-muted py-3">Sem dados</td></tr>{% endfor %}</tbody></table></div></div></div>
+  <div class="col-lg-4"><div class="card h-100"><div class="card-header bg-white"><strong>Serviços mais usados</strong></div><div class="card-body p-0"><table class="table table-sm mb-0"><thead><tr><th>Serviço</th><th class="text-end">OS</th><th class="text-end">Total</th></tr></thead><tbody>{% for s in servicos_ranking %}<tr><td>{{ s.nome }}</td><td class="text-end">{{ s.qtd_ordens }}</td><td class="text-end">R$ {{ s.total|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="3" class="text-center text-muted py-3">Sem dados</td></tr>{% endfor %}</tbody></table></div></div></div>
+</div>
+<div class="card mt-3">
+  <div class="card-header bg-white"><strong>Serviços em aberto</strong></div>
+  <div class="card-body p-0"><table class="table table-sm mb-0"><thead><tr><th>OS</th><th>Cliente</th><th>Status</th><th>Prazo</th><th class="text-end">Valor</th></tr></thead><tbody>{% for o in abertas %}<tr><td><a href="{% url 'ordem_detalhe' o.pk %}">#{{ o.numero }}</a></td><td>{{ o.cliente.nome }}</td><td>{{ o.get_status_display }}</td><td>{{ o.prazo_entrega|date:"d/m/Y"|default:"-" }}</td><td class="text-end">R$ {{ o.valor_total|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="5" class="text-center text-muted py-3">Nenhum serviço em aberto</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends 'vendas/base.html' %}
+{% block title %}Excluir Pagamento{% endblock %}
+{% block page_title %}<i class="bi bi-trash me-2"></i>Excluir Pagamento{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header bg-white">
+    <strong>Confirmar exclusão</strong>
+  </div>
+  <div class="card-body">
+    <p>Deseja excluir o pagamento da OS <strong>#{{ pagamento.ordem.numero }}</strong>?</p>
+    <div class="border rounded p-3 bg-light">
+      <div><strong>Cliente:</strong> {{ pagamento.ordem.cliente.nome }}</div>
+      <div><strong>Forma:</strong> {{ pagamento.get_forma_pagamento_display }}{% if pagamento.parcelas %} - {{ pagamento.parcelas }}x{% endif %}</div>
+      <div><strong>Status:</strong> {{ pagamento.get_status_display }}</div>
+      <div><strong>Valor:</strong> R$ {{ pagamento.valor|floatformat:2 }}</div>
+    </div>
+  </div>
+  <div class="card-footer bg-white d-flex gap-2 justify-content-end">
+    <a class="btn btn-outline-secondary" href="{% url 'pagamento_editar' pagamento.pk %}">Cancelar</a>
+    <form method="post">
+      {% csrf_token %}
+      <button class="btn btn-danger"><i class="bi bi-trash"></i> Excluir pagamento</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

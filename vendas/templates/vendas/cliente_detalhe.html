@@ -1,0 +1,38 @@
+{% extends 'vendas/base.html' %}
+{% block title %}{{ cliente.nome }}{% endblock %}
+{% block page_title %}<i class="bi bi-person-circle me-2"></i>{{ cliente.nome }}{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-body">
+        <h5 class="fw-bold">{{ cliente.nome }}</h5>
+        <p class="mb-1"><span class="badge bg-dark">Cliente #{{ cliente.codigo }}</span></p>
+        <p class="text-muted mb-1">{{ cliente.documento|default:"Sem documento" }}</p>
+        <p class="mb-1"><i class="bi bi-person-badge me-2"></i>{{ cliente.responsavel|default:"Responsável não informado" }}</p>
+        <p class="mb-1"><i class="bi bi-telephone me-2"></i>{{ cliente.telefone|default:"-" }}</p>
+        <p class="mb-1"><i class="bi bi-envelope me-2"></i>{{ cliente.email|default:"-" }}</p>
+        <p class="mb-3"><i class="bi bi-geo-alt me-2"></i>{{ cliente.endereco|default:"-" }} {{ cliente.cidade }}</p>
+        <div class="d-flex justify-content-between"><span>Faturado</span><strong>R$ {{ cliente.total_faturado|floatformat:2 }}</strong></div>
+        <div class="d-flex justify-content-between"><span>Pago</span><strong>R$ {{ cliente.total_pago|floatformat:2 }}</strong></div>
+      </div>
+      <div class="card-footer bg-white"><a href="{% url 'cliente_editar' cliente.pk %}" class="btn btn-outline-primary w-100"><i class="bi bi-pencil"></i> Editar</a></div>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-header bg-white d-flex justify-content-between"><strong>Histórico de ordens</strong><a class="btn btn-sm btn-primary" href="{% url 'ordem_nova' %}"><i class="bi bi-plus"></i> OS</a></div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0 align-middle">
+          <thead><tr><th>OS</th><th>Serviço</th><th>Status</th><th>Prazo</th><th class="text-end">Valor</th></tr></thead>
+          <tbody>
+            {% for o in ordens %}
+            <tr><td><a href="{% url 'ordem_detalhe' o.pk %}">#{{ o.numero }}</a></td><td>{{ o.servico.nome }}</td><td><span class="badge badge-status-{{ o.status }}">{{ o.get_status_display }}</span></td><td>{{ o.prazo_entrega|date:"d/m/Y"|default:"-" }}</td><td class="text-end">R$ {{ o.valor_total|floatformat:2 }}</td></tr>
+            {% empty %}<tr><td colspan="5" class="text-center text-muted py-3">Sem ordens para este cliente</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,79 @@
+{% extends 'vendas/base.html' %}
+{% block title %}Cupom - Venda #{{ venda.numero }}{% endblock %}
+{% block page_title %}<i class="bi bi-receipt me-2"></i>Cupom da Venda{% endblock %}
+
+{% block extra_css %}
+<style>
+  .cupom {
+    max-width: 350px; margin: 0 auto; background: #fff;
+    border: 2px dashed #ccc; border-radius: 8px; padding: 20px;
+    font-family: 'Courier New', monospace; font-size: 13px;
+  }
+  .cupom .linha { border-top: 1px dashed #ccc; margin: 8px 0; }
+  @media print {
+    .no-print { display: none !important; }
+    .cupom { border: none; max-width: 100%; }
+    body { background: white; }
+    .main-content { margin-left: 0 !important; }
+    .topbar { display: none !important; }
+    .sidebar { display: none !important; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="text-center mb-3 no-print">
+  <a href="{% url 'venda_cupom_pdf' venda.pk %}" class="btn btn-primary me-2" target="_blank">
+    <i class="bi bi-file-pdf me-1"></i>Baixar PDF
+  </a>
+  <button onclick="window.print()" class="btn btn-outline-secondary me-2">
+    <i class="bi bi-printer me-1"></i>Imprimir
+  </button>
+  <a href="{% url 'venda_nova' %}" class="btn btn-success">
+    <i class="bi bi-plus-circle me-1"></i>Nova Venda
+  </a>
+</div>
+
+<div class="cupom shadow">
+  <div class="text-center fw-bold" style="font-size:15px;">DISTRIBUIDORA DE BEBIDAS</div>
+  <div class="text-center" style="font-size:11px;">CNPJ: 00.000.000/0001-00</div>
+  <div class="text-center" style="font-size:11px;">Rua das Bebidas, 123 - Centro</div>
+  <div class="text-center" style="font-size:11px;">Tel: (00) 0000-0000</div>
+  <div class="linha"></div>
+  <div class="text-center fw-bold">CUPOM DE VENDA</div>
+  <div class="linha"></div>
+  <div>Venda Nº: <strong>{{ venda.numero }}</strong></div>
+  <div>Data: {{ venda.data_venda|date:"d/m/Y H:i" }}</div>
+  <div>Cliente: {{ venda.comprador.nome }}</div>
+  <div>CPF: {{ venda.comprador.cpf }}</div>
+  <div class="linha"></div>
+  <div class="fw-bold mb-1">ITENS</div>
+  <table width="100%" style="font-size:12px;">
+    <tr style="border-bottom:1px dashed #ccc;">
+      <th width="50%">Descrição</th><th width="15%">Qtd</th><th width="17%">Vlr</th><th width="18%" class="text-end">Total</th>
+    </tr>
+    {% for item in itens %}
+    <tr>
+      <td>{{ item.produto.nome|truncatechars:22 }}</td>
+      <td>{{ item.quantidade|floatformat:0 }}</td>
+      <td>{{ item.preco_unitario|floatformat:2 }}</td>
+      <td class="text-end">{{ item.subtotal|floatformat:2 }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <div class="linha"></div>
+  <div class="d-flex justify-content-between"><span>Subtotal:</span><span>R$ {{ venda.subtotal|floatformat:2 }}</span></div>
+  {% if venda.desconto > 0 %}
+  <div class="d-flex justify-content-between"><span>Desconto:</span><span>- R$ {{ venda.desconto|floatformat:2 }}</span></div>
+  {% endif %}
+  <div class="d-flex justify-content-between fw-bold" style="font-size:16px; margin-top:4px;"><span>TOTAL:</span><span>R$ {{ venda.total|floatformat:2 }}</span></div>
+  <div class="mt-1">Pagamento: {{ venda.forma_pagamento.nome }}</div>
+  <div class="linha"></div>
+  {% if venda.observacoes %}
+  <div style="font-size:11px;">Obs: {{ venda.observacoes }}</div>
+  <div class="linha"></div>
+  {% endif %}
+  <div class="text-center">Obrigado pela preferência!</div>
+  <div class="text-center" style="font-size:10px;">Este não é um documento fiscal</div>
+</div>
+{% endblock %}

@@ -1,0 +1,130 @@
+{% extends 'vendas/base.html' %}
+{% block title %}Relatórios{% endblock %}
+{% block page_title %}<i class="bi bi-bar-chart-fill me-2"></i>Relatórios de Vendas{% endblock %}
+{% block content %}
+
+<!-- Cards totais -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="stat-card">
+      <div class="stat-label">Total Arrecadado</div>
+      <div class="stat-value">R$ {{ totais.total_geral|default:"0.00"|floatformat:2 }}</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="stat-card" style="border-left-color:#3b82f6;">
+      <div class="stat-label">Total de Vendas</div>
+      <div class="stat-value">{{ totais.qtd_vendas|default:0 }}</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="stat-card" style="border-left-color:#10b981;">
+      <div class="stat-label">Ticket Médio</div>
+      <div class="stat-value">
+        {% if totais.qtd_vendas %}R$ {% widthratio totais.total_geral totais.qtd_vendas 1 %}{% else %}R$ 0{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <!-- Ranking Produtos -->
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header bg-white py-3">
+        <h6 class="mb-0 fw-bold"><i class="bi bi-trophy-fill text-warning me-2"></i>Bebidas Mais Vendidas</h6>
+      </div>
+      <div class="card-body p-0">
+        <table class="table table-sm table-hover mb-0">
+          <thead><tr><th>#</th><th>Produto</th><th>Categoria</th><th class="text-end">Qtd</th><th class="text-end">Receita</th></tr></thead>
+          <tbody>
+            {% for p in produtos_ranking %}
+            <tr>
+              <td>
+                {% if forloop.counter == 1 %}<span class="badge bg-warning text-dark">🥇</span>
+                {% elif forloop.counter == 2 %}<span class="badge bg-secondary">🥈</span>
+                {% elif forloop.counter == 3 %}<span class="badge" style="background:#cd7f32">🥉</span>
+                {% else %}<span class="text-muted">{{ forloop.counter }}</span>{% endif %}
+              </td>
+              <td class="fw-semibold">{{ p.produto__nome }}</td>
+              <td class="small text-muted">{{ p.produto__categoria__nome }}</td>
+              <td class="text-end">{{ p.total_quantidade|floatformat:0 }}</td>
+              <td class="text-end fw-semibold text-success">R$ {{ p.total_receita|floatformat:2 }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-3">Nenhuma venda registrada</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ranking Compradores -->
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header bg-white py-3">
+        <h6 class="mb-0 fw-bold"><i class="bi bi-star-fill text-warning me-2"></i>Compradores que Mais Compram</h6>
+      </div>
+      <div class="card-body p-0">
+        <table class="table table-sm table-hover mb-0">
+          <thead><tr><th>#</th><th>Nome</th><th class="text-end">Compras</th><th class="text-end">Total Gasto</th></tr></thead>
+          <tbody>
+            {% for c in compradores_ranking %}
+            <tr>
+              <td>
+                {% if forloop.counter == 1 %}<span class="badge bg-warning text-dark">🥇</span>
+                {% elif forloop.counter == 2 %}<span class="badge bg-secondary">🥈</span>
+                {% elif forloop.counter == 3 %}<span class="badge" style="background:#cd7f32">🥉</span>
+                {% else %}<span class="text-muted">{{ forloop.counter }}</span>{% endif %}
+              </td>
+              <td><a href="{% url 'comprador_detalhe' c.id %}" class="fw-semibold text-decoration-none">{{ c.nome }}</a></td>
+              <td class="text-end">{{ c.qtd_compras }}</td>
+              <td class="text-end fw-semibold text-primary">R$ {{ c.total_gasto|floatformat:2 }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-center text-muted py-3">Nenhuma venda registrada</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Por Forma de Pagamento -->
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header bg-white py-3">
+        <h6 class="mb-0 fw-bold"><i class="bi bi-credit-card-fill me-2"></i>Vendas por Forma de Pagamento</h6>
+      </div>
+      <div class="card-body p-0">
+        <table class="table table-sm table-hover mb-0">
+          <thead><tr><th>Forma de Pagamento</th><th class="text-end">Qtd Vendas</th><th class="text-end">Total</th><th>Participação</th></tr></thead>
+          <tbody>
+            {% for pp in por_pagamento %}
+            <tr>
+              <td class="fw-semibold">{{ pp.forma_pagamento__nome }}</td>
+              <td class="text-end">{{ pp.qtd }}</td>
+              <td class="text-end fw-bold">R$ {{ pp.total|floatformat:2 }}</td>
+              <td style="width:200px;">
+                {% if totais.total_geral %}
+                {% widthratio pp.total totais.total_geral 100 as pct %}
+                <div class="d-flex align-items-center gap-2">
+                  <div class="progress flex-grow-1" style="height:8px;">
+                    <div class="progress-bar bg-primary" style="width:{{ pct }}%"></div>
+                  </div>
+                  <span class="small text-muted">{{ pct }}%</span>
+                </div>
+                {% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-center text-muted py-3">Nenhuma venda registrada</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,156 @@
+{% extends 'vendas/base.html' %}
+{% block title %}{{ titulo }}{% endblock %}
+{% block page_title %}<i class="bi bi-clipboard-plus me-2"></i>{{ titulo }}{% endblock %}
+{% block content %}
+<form method="post" enctype="multipart/form-data" class="card">
+  {% csrf_token %}
+  <div class="card-body">
+    <div class="row g-3">
+      <div class="col-md-5">
+        <label class="form-label">Cliente</label>
+        <input type="hidden" name="cliente" id="cliente-id" value="{{ obj.cliente_id|default:'' }}">
+        <input class="form-control" id="cliente-busca" list="clientes-lista" autocomplete="off" placeholder="Digite o código ou nome do cliente" value="{% if obj %}#{{ obj.cliente.codigo }} - {{ obj.cliente.nome }}{% endif %}" required>
+        <datalist id="clientes-lista">
+          {% for c in clientes %}
+          <option value="#{{ c.codigo }} - {{ c.nome }}" data-id="{{ c.pk }}"></option>
+          {% endfor %}
+        </datalist>
+        <div class="form-text">Pesquise pelo código do cliente ou pelo nome.</div>
+      </div>
+      <div class="col-md-5"><label class="form-label">Serviço principal</label><select class="form-select" name="servico" id="servico-principal" required>{% for s in servicos %}<option value="{{ s.pk }}" data-valor="{{ s.valor_base|floatformat:2 }}" {% if obj.servico_id == s.pk %}selected{% endif %}>{{ s.nome }} - R$ {{ s.valor_base|floatformat:2 }}</option>{% endfor %}</select></div>
+      <div class="col-md-2"><label class="form-label">Prazo</label><input type="date" class="form-control" name="prazo_entrega" value="{{ obj.prazo_entrega|date:'Y-m-d' }}"></div>
+      <div class="col-md-6"><label class="form-label">Título</label><input class="form-control" name="titulo" value="{{ obj.titulo|default:'' }}" required></div>
+      <div class="col-md-3"><label class="form-label">Status</label><select class="form-select" name="status">{% for v,l in status_choices %}<option value="{{ v }}" {% if obj.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-md-3"><label class="form-label">Prioridade</label><select class="form-select" name="prioridade">{% for v,l in prioridade_choices %}<option value="{{ v }}" {% if obj.prioridade == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-md-4"><label class="form-label">Custo material</label><input class="form-control" name="custo_material" value="{{ obj.custo_material|default:'0' }}"></div>
+      <div class="col-md-4"><label class="form-label">Terceiros</label><input class="form-control" name="custo_terceiros" value="{{ obj.custo_terceiros|default:'0' }}"></div>
+      <div class="col-md-4"><label class="form-label">Margem (%)</label><input class="form-control" name="margem_percentual" value="{{ obj.margem_percentual|default:'30' }}"></div>
+      <div class="col-md-4"><label class="form-label">Desconto</label><input class="form-control" name="desconto" value="{{ obj.desconto|default:'0' }}"></div>
+      <div class="col-md-4"><label class="form-label">Desenho/Referência</label><input type="file" class="form-control" name="desenho_referencia"></div>
+      <div class="col-md-4">
+        <label class="form-label">Forma de pagamento do orçamento</label>
+        <select class="form-select" name="forma_pagamento_orcamento" id="forma-orcamento">
+          {% for v,l in forma_orcamento_choices %}<option value="{{ v }}" {% if obj.forma_pagamento_orcamento == v or not obj and v == 'A_VISTA' %}selected{% endif %}>{{ l }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4" id="parcelas-orcamento-campo" style="display:none;">
+        <label class="form-label">Parcelas do orçamento</label>
+        <select class="form-select" name="parcelas_orcamento" id="parcelas-orcamento">
+          {% for n in parcelas_opcoes %}<option value="{{ n }}" {% if obj.parcelas_orcamento == n %}selected{% endif %}>{{ n }}x</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-12">
+        <div class="card border">
+          <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <strong>Serviços do orçamento</strong>
+            <button class="btn btn-sm btn-outline-primary" type="button" id="adicionar-servico"><i class="bi bi-plus"></i> Serviço</button>
+          </div>
+          <div class="card-body p-0">
+            <table class="table table-sm mb-0 align-middle">
+              <thead><tr><th style="width:30%">Serviço</th><th>Descrição</th><th style="width:90px">Qtd</th><th style="width:140px">Valor unit.</th><th style="width:46px"></th></tr></thead>
+              <tbody id="itens-servico">
+                {% if obj and obj.itens_servico.all %}
+                  {% for item in obj.itens_servico.all %}
+                  <tr>
+                    <td><select class="form-select form-select-sm item-servico" name="item_servico">{% for s in servicos %}<option value="{{ s.pk }}" data-valor="{{ s.valor_base|floatformat:2 }}" {% if item.servico_id == s.pk %}selected{% endif %}>{{ s.nome }}</option>{% endfor %}</select></td>
+                    <td><input class="form-control form-control-sm" name="item_descricao" value="{{ item.descricao }}"></td>
+                    <td><input class="form-control form-control-sm" name="item_quantidade" value="{{ item.quantidade|floatformat:2 }}"></td>
+                    <td><input class="form-control form-control-sm item-valor" name="item_valor_unitario" value="{{ item.valor_unitario|floatformat:2 }}"></td>
+                    <td><button class="btn btn-sm btn-outline-danger remover-servico" type="button"><i class="bi bi-trash"></i></button></td>
+                  </tr>
+                  {% endfor %}
+                {% else %}
+                  <tr>
+                    <td><select class="form-select form-select-sm item-servico" name="item_servico">{% for s in servicos %}<option value="{{ s.pk }}" data-valor="{{ s.valor_base|floatformat:2 }}">{{ s.nome }}</option>{% endfor %}</select></td>
+                    <td><input class="form-control form-control-sm" name="item_descricao"></td>
+                    <td><input class="form-control form-control-sm" name="item_quantidade" value="1"></td>
+                    <td><input class="form-control form-control-sm item-valor" name="item_valor_unitario"></td>
+                    <td><button class="btn btn-sm btn-outline-danger remover-servico" type="button"><i class="bi bi-trash"></i></button></td>
+                  </tr>
+                {% endif %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6"><label class="form-label">Medidas</label><textarea class="form-control" name="medidas" rows="5">{{ obj.medidas|default:'' }}</textarea></div>
+      <div class="col-md-6"><label class="form-label">Observações técnicas</label><textarea class="form-control" name="observacoes_tecnicas" rows="5">{{ obj.observacoes_tecnicas|default:'' }}</textarea></div>
+    </div>
+  </div>
+  <div class="card-footer bg-white d-flex gap-2 justify-content-end">
+    <a class="btn btn-outline-secondary" href="{% url 'ordem_lista' %}">Cancelar</a>
+    <button class="btn btn-primary"><i class="bi bi-calculator"></i> Salvar e calcular</button>
+  </div>
+</form>
+<script>
+  const formaOrcamento = document.getElementById('forma-orcamento');
+  const parcelasCampo = document.getElementById('parcelas-orcamento-campo');
+  const parcelasOrcamento = document.getElementById('parcelas-orcamento');
+  const clienteBusca = document.getElementById('cliente-busca');
+  const clienteId = document.getElementById('cliente-id');
+  const clientes = Array.from(document.querySelectorAll('#clientes-lista option'));
+  const itensServico = document.getElementById('itens-servico');
+  const adicionarServico = document.getElementById('adicionar-servico');
+
+  function atualizarParcelasOrcamento() {
+    const parcelavel = formaOrcamento.value === 'CARTAO' || formaOrcamento.value === 'BOLETO';
+    parcelasCampo.style.display = parcelavel ? '' : 'none';
+    if (!parcelavel) {
+      parcelasOrcamento.value = '1';
+    }
+  }
+
+  formaOrcamento.addEventListener('change', atualizarParcelasOrcamento);
+  atualizarParcelasOrcamento();
+
+  function atualizarClienteSelecionado() {
+    const valor = clienteBusca.value.trim().toLowerCase();
+    const selecionado = clientes.find(option => option.value.trim().toLowerCase() === valor);
+    clienteId.value = selecionado ? selecionado.dataset.id : '';
+  }
+
+  clienteBusca.addEventListener('input', atualizarClienteSelecionado);
+  clienteBusca.addEventListener('change', atualizarClienteSelecionado);
+  atualizarClienteSelecionado();
+
+  function normalizarValor(valor) {
+    return (valor || '').replace(',', '.');
+  }
+
+  function preencherValorLinha(linha, sempre = false) {
+    const select = linha.querySelector('.item-servico');
+    const valor = linha.querySelector('.item-valor');
+    const selecionado = select.options[select.selectedIndex];
+    if (sempre || !valor.value) {
+      valor.value = selecionado?.dataset.valor || '0';
+    }
+  }
+
+  function prepararLinha(linha) {
+    const select = linha.querySelector('.item-servico');
+    const remover = linha.querySelector('.remover-servico');
+    select.addEventListener('change', () => preencherValorLinha(linha, true));
+    remover.addEventListener('click', () => {
+      if (itensServico.querySelectorAll('tr').length > 1) {
+        linha.remove();
+      }
+    });
+    preencherValorLinha(linha);
+  }
+
+  function novaLinhaServico() {
+    const base = itensServico.querySelector('tr');
+    const linha = base.cloneNode(true);
+    linha.querySelectorAll('input').forEach(input => {
+      input.value = input.name === 'item_quantidade' ? '1' : '';
+    });
+    linha.querySelector('.item-servico').selectedIndex = 0;
+    itensServico.appendChild(linha);
+    prepararLinha(linha);
+    preencherValorLinha(linha, true);
+  }
+
+  adicionarServico.addEventListener('click', novaLinhaServico);
+  itensServico.querySelectorAll('tr').forEach(prepararLinha);
+</script>
+{% endblock %}

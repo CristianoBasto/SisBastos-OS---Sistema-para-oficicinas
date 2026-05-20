@@ -1,0 +1,27 @@
+{% extends 'vendas/base.html' %}
+{% block title %}Serviços e Peças{% endblock %}
+{% block page_title %}<i class="bi bi-tools me-2"></i>Serviços e Peças{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header bg-white d-flex gap-2 justify-content-between align-items-center">
+    <form class="d-flex gap-2" method="get">
+      <input class="form-control" name="q" value="{{ q }}" placeholder="Buscar por código, serviço ou peça">
+      <button class="btn btn-outline-secondary"><i class="bi bi-search"></i></button>
+    </form>
+    <a class="btn btn-primary" href="{% url 'servico_novo' %}"><i class="bi bi-plus"></i> Serviço/Peça</a>
+  </div>
+  <div class="card-body p-0">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>Código</th><th>Nome</th><th>Tempo</th><th class="text-end">Valor base</th><th></th></tr></thead>
+      <tbody>
+        {% for s in page %}
+        <tr>
+          <td class="fw-semibold">{{ s.codigo }}</td><td>{{ s.nome }}</td><td>{{ s.tempo_estimado_horas|floatformat:2 }} h</td><td class="text-end">R$ {{ s.valor_base|floatformat:2 }}</td>
+          <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{% url 'servico_editar' s.pk %}"><i class="bi bi-pencil"></i></a></td>
+        </tr>
+        {% empty %}<tr><td colspan="5" class="text-center text-muted py-4">Nenhum serviço/peça cadastrado</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

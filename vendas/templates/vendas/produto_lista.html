@@ -1,0 +1,51 @@
+{% extends 'vendas/base.html' %}
+{% block title %}Produtos{% endblock %}
+{% block page_title %}<i class="bi bi-box-seam-fill me-2"></i>Produtos{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <form class="d-flex gap-2" method="get">
+    <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Nome ou código..." style="width:200px;">
+    <select name="categoria" class="form-select form-select-sm" style="width:160px;">
+      <option value="">Todas categorias</option>
+      {% for cat in categorias %}
+      <option value="{{ cat.pk }}" {% if cat_sel == cat.pk|stringformat:"s" %}selected{% endif %}>{{ cat.nome }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-search"></i></button>
+  </form>
+  <a href="{% url 'produto_novo' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Novo Produto</a>
+</div>
+<div class="card">
+  <div class="card-body p-0">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>Código</th><th>Nome</th><th>Categoria</th><th>Unidade</th><th class="text-end">Preço Venda</th><th class="text-end">Estoque</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        {% for p in page %}
+        <tr {% if p.estoque_baixo %}class="estoque-baixo"{% endif %}>
+          <td class="text-muted small">{{ p.codigo }}</td>
+          <td class="fw-semibold">{{ p.nome }}</td>
+          <td>{{ p.categoria.nome }}</td>
+          <td>{{ p.get_unidade_display }}</td>
+          <td class="text-end">R$ {{ p.preco_venda|floatformat:2 }}</td>
+          <td class="text-end {% if p.estoque_baixo %}fw-bold text-danger{% endif %}">{{ p.estoque_atual|floatformat:3 }}</td>
+          <td>{% if p.ativo %}<span class="badge bg-success">Ativo</span>{% else %}<span class="badge bg-secondary">Inativo</span>{% endif %}
+            {% if p.estoque_baixo %}<span class="badge bg-warning text-dark ms-1">Estoque Baixo</span>{% endif %}</td>
+          <td><a href="{% url 'produto_editar' p.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i></a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center text-muted py-4">Nenhum produto encontrado</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page.has_other_pages %}
+  <div class="card-footer bg-white">
+    <nav><ul class="pagination pagination-sm mb-0 justify-content-center">
+      {% if page.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ page.previous_page_number }}&q={{ q }}&categoria={{ cat_sel }}">«</a></li>{% endif %}
+      <li class="page-item disabled"><a class="page-link">{{ page.number }}/{{ page.paginator.num_pages }}</a></li>
+      {% if page.has_next %}<li class="page-item"><a class="page-link" href="?page={{ page.next_page_number }}&q={{ q }}&categoria={{ cat_sel }}">»</a></li>{% endif %}
+    </ul></nav>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,88 @@
+{% extends 'vendas/base.html' %}
+{% block title %}{{ titulo }}{% endblock %}
+{% block page_title %}<i class="bi bi-person-lines-fill me-2"></i>{{ titulo }}{% endblock %}
+{% block content %}
+<form method="post" class="card">
+  {% csrf_token %}
+  <div class="card-body">
+    <div class="row g-3">
+      <div class="col-md-5">
+        <label class="form-label">CPF/CNPJ</label>
+        <div class="input-group">
+          <input class="form-control" name="documento" id="documento" value="{{ obj.documento|default:'' }}" autocomplete="off">
+          <button class="btn btn-outline-secondary" type="button" id="buscar-cnpj"><i class="bi bi-search"></i></button>
+        </div>
+        <div class="form-text" id="cnpj-status"></div>
+      </div>
+      <div class="col-md-7"><label class="form-label">Nome/Razão Social</label><input class="form-control" name="nome" id="nome" value="{{ obj.nome|default:'' }}" required></div>
+      <div class="col-md-4"><label class="form-label">Responsável pela empresa</label><input class="form-control" name="responsavel" value="{{ obj.responsavel|default:'' }}"></div>
+      <div class="col-md-4"><label class="form-label">Telefone</label><input class="form-control" name="telefone" value="{{ obj.telefone|default:'' }}"></div>
+      <div class="col-md-4"><label class="form-label">E-mail</label><input class="form-control" name="email" value="{{ obj.email|default:'' }}"></div>
+      <div class="col-md-4"><label class="form-label">Cidade</label><input class="form-control" name="cidade" value="{{ obj.cidade|default:'' }}"></div>
+      <div class="col-12"><label class="form-label">Endereço</label><input class="form-control" name="endereco" value="{{ obj.endereco|default:'' }}"></div>
+      <div class="col-12"><label class="form-label">Observações</label><textarea class="form-control" name="observacoes" rows="4">{{ obj.observacoes|default:'' }}</textarea></div>
+      {% if obj %}<div class="col-12"><label class="form-check"><input class="form-check-input" type="checkbox" name="ativo" {% if obj.ativo %}checked{% endif %}> <span class="form-check-label">Ativo</span></label></div>{% endif %}
+    </div>
+  </div>
+  <div class="card-footer bg-white d-flex gap-2 justify-content-end">
+    <a class="btn btn-outline-secondary" href="{% url 'cliente_lista' %}">Cancelar</a>
+    <button class="btn btn-primary"><i class="bi bi-check2"></i> Salvar</button>
+  </div>
+</form>
+<script>
+  const documento = document.getElementById('documento');
+  const buscarCnpj = document.getElementById('buscar-cnpj');
+  const statusCnpj = document.getElementById('cnpj-status');
+  const nome = document.getElementById('nome');
+  const email = document.querySelector('[name="email"]');
+  const cidade = document.querySelector('[name="cidade"]');
+  const endereco = document.querySelector('[name="endereco"]');
+
+  function somenteDigitos(valor) {
+    return (valor || '').replace(/\D/g, '');
+  }
+
+  function preencherCliente(data) {
+    nome.value = data.nome || nome.value;
+    email.value = data.email || email.value;
+    cidade.value = data.cidade || cidade.value;
+    endereco.value = data.endereco || endereco.value;
+  }
+
+  async function consultarCnpj() {
+    const cnpj = somenteDigitos(documento.value);
+    if (cnpj.length !== 14) {
+      statusCnpj.textContent = 'Informe um CNPJ com 14 dígitos para buscar.';
+      statusCnpj.className = 'form-text text-warning';
+      return;
+    }
+
+    statusCnpj.textContent = 'Consultando CNPJ...';
+    statusCnpj.className = 'form-text text-muted';
+    buscarCnpj.disabled = true;
+
+    try {
+      const resposta = await fetch(`/api/cnpj/${cnpj}/`);
+      const data = await resposta.json();
+      if (!resposta.ok) {
+        throw new Error(data.erro || 'CNPJ não encontrado.');
+      }
+      preencherCliente(data);
+      statusCnpj.textContent = 'Dados da empresa preenchidos. Confira o telefone e o responsável.';
+      statusCnpj.className = 'form-text text-success';
+    } catch (erro) {
+      statusCnpj.textContent = erro.message;
+      statusCnpj.className = 'form-text text-danger';
+    } finally {
+      buscarCnpj.disabled = false;
+    }
+  }
+
+  buscarCnpj.addEventListener('click', consultarCnpj);
+  documento.addEventListener('blur', () => {
+    if (somenteDigitos(documento.value).length === 14) {
+      consultarCnpj();
+    }
+  });
+</script>
+{% endblock %}

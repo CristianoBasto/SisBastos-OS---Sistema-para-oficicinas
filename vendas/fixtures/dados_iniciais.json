@@ -1,0 +1,27 @@
+[
+  {"model": "vendas.categoria", "pk": 1, "fields": {"nome": "Cervejas", "descricao": "Cervejas nacionais e importadas"}},
+  {"model": "vendas.categoria", "pk": 2, "fields": {"nome": "Refrigerantes", "descricao": "Refrigerantes e sucos industrializados"}},
+  {"model": "vendas.categoria", "pk": 3, "fields": {"nome": "Águas", "descricao": "Água mineral e com gás"}},
+  {"model": "vendas.categoria", "pk": 4, "fields": {"nome": "Destilados", "descricao": "Cachaças, vodkas, whisky e similares"}},
+  {"model": "vendas.categoria", "pk": 5, "fields": {"nome": "Energéticos", "descricao": "Bebidas energéticas"}},
+  {"model": "vendas.categoria", "pk": 6, "fields": {"nome": "Vinhos", "descricao": "Vinhos nacionais e importados"}},
+  {"model": "vendas.categoria", "pk": 7, "fields": {"nome": "Sucos", "descricao": "Sucos naturais e industrializados"}},
+
+  {"model": "vendas.formapagamento", "pk": 1, "fields": {"nome": "Dinheiro", "ativo": true}},
+  {"model": "vendas.formapagamento", "pk": 2, "fields": {"nome": "PIX", "ativo": true}},
+  {"model": "vendas.formapagamento", "pk": 3, "fields": {"nome": "Cartão de Débito", "ativo": true}},
+  {"model": "vendas.formapagamento", "pk": 4, "fields": {"nome": "Cartão de Crédito", "ativo": true}},
+  {"model": "vendas.formapagamento", "pk": 5, "fields": {"nome": "Fiado (A Prazo)", "ativo": true}},
+  {"model": "vendas.formapagamento", "pk": 6, "fields": {"nome": "Transferência Bancária", "ativo": true}},
+
+  {"model": "vendas.produto", "pk": 1, "fields": {"codigo": "CERV001", "nome": "Cerveja Skol Lata 350ml", "categoria": 1, "descricao": "Cerveja Skol lata 350ml", "unidade": "UN", "preco_custo": "2.50", "preco_venda": "4.50", "estoque_atual": "120.000", "estoque_minimo": "24.000", "ativo": true, "imagem": null, "data_cadastro": "2024-01-01T00:00:00Z"}},
+  {"model": "vendas.produto", "pk": 2, "fields": {"codigo": "CERV002", "nome": "Cerveja Brahma Long Neck 355ml", "categoria": 1, "descricao": "", "unidade": "UN", "preco_custo": "3.00", "preco_venda": "5.50", "estoque_atual": "96.000", "estoque_minimo": "24.000", "ativo": true, "imagem": null, "data_cadastro": "2024-01-01T00:00:00Z"}},
+  {"model": "vendas.produto", "pk": 3, "fields": {"codigo": "CERV003", "nome": "Cerveja Heineken Long Neck 330ml", "categoria": 1, "descricao": "", "unidade": "UN", "preco_custo": "4.50", "preco_venda": "8.00", "estoque_atual": "60.000", "estoque_minimo": "12.000", "ativo": true, "imagem": null, "data_cadastro": "2024-01-01T00:00:00Z"}},
+  {"model": "vendas.produto", "pk": 4, "fields": {"codigo": "CERV004", "nome": "Caixa Skol 350ml (24un)", "categoria": 1, "descricao": "Fardo com 24 latas", "unidade": "CX", "preco_custo": "55.00", "preco_venda": "95.00", "estoque_atual": "15.000", "estoque_minimo": "5.000", "ativo": true, "imagem": null, "data_cadastro": "2024-01-01T00:00:00Z"}},
+  {"model": "vendas.produto", "pk": 5, "fields": {"codigo": "REFR001", "nome": "Coca-Cola 2L", "categoria": 2, "descricao": "", "unidade": "UN", "preco_custo": "6.00", "preco_venda": "10.00", "estoque_atual": "48.000", "estoque_minimo": "12.000", "ativo": true, "imagem": null, "data_cadastro": "2024-01-01T00:00:00Z"}},
+  {"model": "vendas.produto", "pk": 6, "fields": {"codigo": "REFR002", "nome": "Guaraná Antarctica 2L", "categoria": 2, "descricao": "", "unidade": "UN", "preco_custo": "4.50", "preco_venda": "8.00", "estoque_atual": "36.000", "estoque_minimo": "12.000", "ativo": true, "imagem": null, "data_cadastro": "2024-01-01T00:00:00Z"}},
+  {"model": "vendas.produto", "pk": 7, "fields": {"codigo": "AGUA001", "nome": "Água Mineral s/ Gás 500ml", "categoria": 3, "descricao": "", "unidade": "UN", "preco_custo": "0.80", "preco_venda": "2.00", "estoque_atual": "200.000", "estoque_minimo": "48.000", "ativo": true, "imagem": null, "data_cadastro": "2024-01-01T00:00:00Z"}},
+  {"model": "vendas.produto", "pk": 8, "fields": {"codigo": "DEST001", "nome": "Cachaça Ypióca 1L", "categoria": 4, "descricao": "", "unidade": "UN", "preco_custo": "18.00", "preco_venda": "32.00", "estoque_atual": "24.000", "estoque_minimo": "6.000", "ativo": true, "imagem": null, "data_cadastro": "2024-01-01T00:00:00Z"}},
+  {"model": "vendas.produto", "pk": 9, "fields": {"codigo": "ENER001", "nome": "Red Bull 250ml", "categoria": 5, "descricao": "", "unidade": "UN", "preco_custo": "6.50", "preco_venda": "12.00", "estoque_atual": "72.000", "estoque_minimo": "24.000", "ativo": true, "imagem": null, "data_cadastro": "2024-01-01T00:00:00Z"}},
+  {"model": "vendas.produto", "pk": 10, "fields": {"codigo": "VINH001", "nome": "Vinho Tinto Seco Casa Valduga 750ml", "categoria": 6, "descricao": "", "unidade": "UN", "preco_custo": "25.00", "preco_venda": "45.00", "estoque_atual": "18.000", "estoque_minimo": "6.000", "ativo": true, "imagem": null, "data_cadastro": "2024-01-01T00:00:00Z"}}
+]

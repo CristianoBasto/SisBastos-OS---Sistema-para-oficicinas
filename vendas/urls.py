@@ -1,0 +1,66 @@
+from django.urls import path
+from . import views
+
+urlpatterns = [
+    # Auth
+    path('login/', views.login_view, name='login'),
+    path('logout/', views.logout_view, name='logout'),
+
+    # Dashboard
+    path('', views.dashboard, name='dashboard'),
+
+    # Tornearia
+    path('clientes/', views.cliente_lista, name='cliente_lista'),
+    path('clientes/novo/', views.cliente_novo, name='cliente_novo'),
+    path('clientes/<int:pk>/editar/', views.cliente_editar, name='cliente_editar'),
+    path('clientes/<int:pk>/', views.cliente_detalhe, name='cliente_detalhe'),
+    path('api/cnpj/<str:cnpj>/', views.api_cnpj, name='api_cnpj'),
+
+    path('servicos/', views.servico_lista, name='servico_lista'),
+    path('servicos/novo/', views.servico_novo, name='servico_novo'),
+    path('servicos/<int:pk>/editar/', views.servico_editar, name='servico_editar'),
+
+    path('ordens/', views.ordem_lista, name='ordem_lista'),
+    path('ordens/nova/', views.ordem_nova, name='ordem_nova'),
+    path('ordens/<int:pk>/editar/', views.ordem_editar, name='ordem_editar'),
+    path('ordens/<int:pk>/orcamento/pdf/', views.ordem_orcamento_pdf, name='ordem_orcamento_pdf'),
+    path('ordens/<int:pk>/', views.ordem_detalhe, name='ordem_detalhe'),
+
+    path('pagamentos/', views.pagamento_lista, name='pagamento_lista'),
+    path('pagamentos/novo/', views.pagamento_novo, name='pagamento_novo'),
+    path('pagamentos/<int:pk>/editar/', views.pagamento_editar, name='pagamento_editar'),
+    path('pagamentos/<int:pk>/excluir/', views.pagamento_excluir, name='pagamento_excluir'),
+    path('ordens/<int:ordem_pk>/pagamento/', views.pagamento_novo, name='pagamento_ordem_novo'),
+
+    path('relatorios/tornearia/', views.relatorio_tornearia, name='relatorio_tornearia'),
+
+    # Compradores
+    path('compradores/', views.comprador_lista, name='comprador_lista'),
+    path('compradores/novo/', views.comprador_novo, name='comprador_novo'),
+    path('compradores/<int:pk>/editar/', views.comprador_editar, name='comprador_editar'),
+    path('compradores/<int:pk>/', views.comprador_detalhe, name='comprador_detalhe'),
+
+    # Produtos
+    path('produtos/', views.produto_lista, name='produto_lista'),
+    path('produtos/novo/', views.produto_novo, name='produto_novo'),
+    path('produtos/<int:pk>/editar/', views.produto_editar, name='produto_editar'),
+
+    # Estoque
+    path('estoque/', views.estoque_lista, name='estoque_lista'),
+    path('estoque/entrada/', views.estoque_entrada, name='estoque_entrada'),
+
+    # Vendas
+    path('vendas/', views.venda_lista, name='venda_lista'),
+    path('vendas/nova/', views.venda_nova, name='venda_nova'),
+    path('vendas/<int:pk>/', views.venda_detalhe, name='venda_detalhe'),
+    path('vendas/<int:pk>/cancelar/', views.venda_cancelar, name='venda_cancelar'),
+    path('vendas/<int:pk>/cupom/', views.venda_cupom, name='venda_cupom'),
+    path('vendas/<int:pk>/cupom/pdf/', views.venda_cupom_pdf, name='venda_cupom_pdf'),
+
+    # Relatórios
+    path('relatorios/', views.relatorio_vendas, name='relatorio_vendas'),
+
+    # API
+    path('api/produtos/<int:pk>/', views.api_produto, name='api_produto'),
+    path('api/produtos/', views.api_produtos_busca, name='api_produtos_busca'),
+]
