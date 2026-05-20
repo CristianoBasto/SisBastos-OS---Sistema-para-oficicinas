@@ -17,14 +17,17 @@
         </datalist>
         <div class="form-text">Pesquise pelo código do cliente ou pelo nome.</div>
       </div>
-      <div class="col-md-5"><label class="form-label">Serviço principal</label><select class="form-select" name="servico" id="servico-principal" required>{% for s in servicos %}<option value="{{ s.pk }}" data-valor="{{ s.valor_base|floatformat:2 }}" {% if obj.servico_id == s.pk %}selected{% endif %}>{{ s.nome }} - R$ {{ s.valor_base|floatformat:2 }}</option>{% endfor %}</select></div>
+      <input type="hidden" name="servico" id="servico-principal" value="{% if obj %}{{ obj.servico_id }}{% elif servicos %}{{ servicos.0.pk }}{% endif %}">
+      <div class="col-md-5"><label class="form-label">Serviço principal</label><input class="form-control" name="titulo" value="{{ obj.titulo|default:'' }}" placeholder="Descreva o serviço principal da ordem" required></div>
       <div class="col-md-2"><label class="form-label">Prazo</label><input type="date" class="form-control" name="prazo_entrega" value="{{ obj.prazo_entrega|date:'Y-m-d' }}"></div>
-      <div class="col-md-6"><label class="form-label">Título</label><input class="form-control" name="titulo" value="{{ obj.titulo|default:'' }}" required></div>
       <div class="col-md-3"><label class="form-label">Status</label><select class="form-select" name="status">{% for v,l in status_choices %}<option value="{{ v }}" {% if obj.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
       <div class="col-md-3"><label class="form-label">Prioridade</label><select class="form-select" name="prioridade">{% for v,l in prioridade_choices %}<option value="{{ v }}" {% if obj.prioridade == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
       <div class="col-md-4"><label class="form-label">Terceiros</label><input class="form-control" name="custo_terceiros" value="{{ obj.custo_terceiros|default:'0' }}"></div>
-      <div class="col-md-4"><label class="form-label">Margem (%)</label><input class="form-control" name="margem_percentual" value="{{ obj.margem_percentual|default:'30' }}"></div>
-      <div class="col-md-4"><label class="form-label">Desconto</label><input class="form-control" name="desconto" value="{{ obj.desconto|default:'0' }}"></div>
+      <div class="col-md-4">
+        <label class="form-label">Desconto</label>
+        <input class="form-control" name="desconto" value="{{ obj.desconto|default:'0' }}">
+        <div class="form-text">À vista permite desconto digitado de até 5% do orçamento.</div>
+      </div>
       <div class="col-md-4"><label class="form-label">Desenho/Referência</label><input type="file" class="form-control" name="desenho_referencia"></div>
       <div class="col-md-4">
         <label class="form-label">Forma de pagamento do orçamento</label>
@@ -85,16 +88,16 @@
                 {% if obj and obj.itens_material.all %}
                   {% for item in obj.itens_material.all %}
                   <tr>
-                    <td><select class="form-select form-select-sm item-material" name="item_material"><option value="">Selecione</option>{% for m in materiais %}<option value="{{ m.pk }}" data-valor="{{ m.valor_unitario|floatformat:2 }}" {% if item.material_id == m.pk %}selected{% endif %}>{{ m.nome }} ({{ m.estoque_atual|floatformat:3 }} {{ m.get_unidade_display }})</option>{% endfor %}</select></td>
+                    <td><select class="form-select form-select-sm item-material" name="item_material"><option value="">Selecione</option>{% for m in materiais %}<option value="{{ m.pk }}" data-valor="{{ m.valor_unitario|floatformat:2 }}" {% if item.material_id == m.pk %}selected{% endif %}>{{ m.nome }} ({{ m.estoque_atual|floatformat:2 }} {{ m.get_unidade_display }})</option>{% endfor %}</select></td>
                     <td><input class="form-control form-control-sm" name="item_material_descricao" value="{{ item.descricao }}"></td>
-                    <td><input class="form-control form-control-sm" name="item_material_quantidade" value="{{ item.quantidade|floatformat:3 }}"></td>
+                    <td><input class="form-control form-control-sm" name="item_material_quantidade" value="{{ item.quantidade|floatformat:2 }}"></td>
                     <td><input class="form-control form-control-sm item-material-valor" name="item_material_valor_unitario" value="{{ item.valor_unitario|floatformat:2 }}"></td>
                     <td><button class="btn btn-sm btn-outline-danger remover-material" type="button"><i class="bi bi-trash"></i></button></td>
                   </tr>
                   {% endfor %}
                 {% else %}
                   <tr>
-                    <td><select class="form-select form-select-sm item-material" name="item_material"><option value="">Selecione</option>{% for m in materiais %}<option value="{{ m.pk }}" data-valor="{{ m.valor_unitario|floatformat:2 }}">{{ m.nome }} ({{ m.estoque_atual|floatformat:3 }} {{ m.get_unidade_display }})</option>{% endfor %}</select></td>
+                    <td><select class="form-select form-select-sm item-material" name="item_material"><option value="">Selecione</option>{% for m in materiais %}<option value="{{ m.pk }}" data-valor="{{ m.valor_unitario|floatformat:2 }}">{{ m.nome }} ({{ m.estoque_atual|floatformat:2 }} {{ m.get_unidade_display }})</option>{% endfor %}</select></td>
                     <td><input class="form-control form-control-sm" name="item_material_descricao"></td>
                     <td><input class="form-control form-control-sm" name="item_material_quantidade" value="1"></td>
                     <td><input class="form-control form-control-sm item-material-valor" name="item_material_valor_unitario"></td>
@@ -108,6 +111,22 @@
       </div>
       <div class="col-md-6"><label class="form-label">Medidas</label><textarea class="form-control" name="medidas" rows="5">{{ obj.medidas|default:'' }}</textarea></div>
       <div class="col-md-6"><label class="form-label">Observações técnicas</label><textarea class="form-control" name="observacoes_tecnicas" rows="5">{{ obj.observacoes_tecnicas|default:'' }}</textarea></div>
+      <div class="col-12">
+        <div class="card border">
+          <div class="card-header bg-white"><strong>Produção</strong></div>
+          <div class="card-body">
+            <div class="row g-3">
+              <div class="col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="checklist_material_separado" {% if obj.checklist_material_separado %}checked{% endif %}> <span class="form-check-label">Material separado</span></label></div>
+              <div class="col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="checklist_peca_medida" {% if obj.checklist_peca_medida %}checked{% endif %}> <span class="form-check-label">Peça medida</span></label></div>
+              <div class="col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="checklist_servico_iniciado" {% if obj.checklist_servico_iniciado %}checked{% endif %}> <span class="form-check-label">Serviço iniciado</span></label></div>
+              <div class="col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="checklist_conferencia_final" {% if obj.checklist_conferencia_final %}checked{% endif %}> <span class="form-check-label">Conferência final</span></label></div>
+              <div class="col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="checklist_pronto_entrega" {% if obj.checklist_pronto_entrega %}checked{% endif %}> <span class="form-check-label">Pronto para entrega</span></label></div>
+              <div class="col-md-4"><label class="form-label">Foto da peça</label><input type="file" class="form-control" name="foto_peca">{% if obj.foto_peca %}<div class="form-text"><a href="{{ obj.foto_peca.url }}" target="_blank">Abrir foto atual</a></div>{% endif %}</div>
+              <div class="col-12"><label class="form-label">Observação interna da produção</label><textarea class="form-control" name="observacao_interna" rows="3">{{ obj.observacao_interna|default:'' }}</textarea></div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
   <div class="card-footer bg-white d-flex gap-2 justify-content-end">
@@ -122,6 +141,7 @@
   const clienteBusca = document.getElementById('cliente-busca');
   const clienteId = document.getElementById('cliente-id');
   const clientes = Array.from(document.querySelectorAll('#clientes-lista option'));
+  const servicoPrincipal = document.getElementById('servico-principal');
   const itensServico = document.getElementById('itens-servico');
   const adicionarServico = document.getElementById('adicionar-servico');
   const itensMaterial = document.getElementById('itens-material');
@@ -161,13 +181,25 @@
     }
   }
 
+  function atualizarServicoPrincipal() {
+    const primeiraLinha = itensServico.querySelector('tr');
+    const primeiroServico = primeiraLinha?.querySelector('.item-servico');
+    if (primeiroServico && primeiroServico.value) {
+      servicoPrincipal.value = primeiroServico.value;
+    }
+  }
+
   function prepararLinha(linha) {
     const select = linha.querySelector('.item-servico');
     const remover = linha.querySelector('.remover-servico');
-    select.addEventListener('change', () => preencherValorLinha(linha, true));
+    select.addEventListener('change', () => {
+      preencherValorLinha(linha, true);
+      atualizarServicoPrincipal();
+    });
     remover.addEventListener('click', () => {
       if (itensServico.querySelectorAll('tr').length > 1) {
         linha.remove();
+        atualizarServicoPrincipal();
       }
     });
     preencherValorLinha(linha);
@@ -187,6 +219,7 @@
 
   adicionarServico.addEventListener('click', novaLinhaServico);
   itensServico.querySelectorAll('tr').forEach(prepararLinha);
+  atualizarServicoPrincipal();
 
   function preencherValorMaterial(linha, sempre = false) {
     const select = linha.querySelector('.item-material');

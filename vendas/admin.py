@@ -2,7 +2,8 @@ from django.contrib import admin
 from .models import (
     Comprador, Categoria, Produto, EntradaEstoque,
     Venda, ItemVenda, FormaPagamento,
-    Cliente, ServicoPeca, Material, OrdemServico, OrdemServicoItem, OrdemServicoMaterial, Pagamento
+    Cliente, ServicoPeca, Material, MovimentacaoMaterial,
+    OrdemServico, OrdemServicoItem, OrdemServicoMaterial, Pagamento, RegistroAtividade
 )
 
 
@@ -80,9 +81,24 @@ class MaterialAdmin(admin.ModelAdmin):
     search_fields = ['codigo', 'nome', 'descricao']
 
 
+@admin.register(MovimentacaoMaterial)
+class MovimentacaoMaterialAdmin(admin.ModelAdmin):
+    list_display = ['material', 'tipo', 'quantidade', 'estoque_anterior', 'estoque_posterior', 'ordem', 'usuario', 'data']
+    list_filter = ['tipo', 'data']
+    search_fields = ['material__nome', 'material__codigo', 'ordem__numero', 'observacao']
+    readonly_fields = ['data']
+
+
 class PagamentoInline(admin.TabularInline):
     model = Pagamento
     extra = 0
+
+
+class RegistroAtividadeInline(admin.TabularInline):
+    model = RegistroAtividade
+    extra = 0
+    readonly_fields = ['usuario', 'acao', 'descricao', 'criado_em']
+    can_delete = False
 
 
 class OrdemServicoItemInline(admin.TabularInline):
@@ -97,11 +113,11 @@ class OrdemServicoMaterialInline(admin.TabularInline):
 
 @admin.register(OrdemServico)
 class OrdemServicoAdmin(admin.ModelAdmin):
-    list_display = ['numero', 'cliente', 'titulo', 'status', 'prioridade', 'prazo_entrega', 'valor_total']
-    list_filter = ['status', 'prioridade', 'prazo_entrega']
+    list_display = ['numero', 'cliente', 'titulo', 'status', 'prioridade', 'prazo_entrega', 'materiais_baixados', 'producao_inicio', 'producao_fim', 'valor_total']
+    list_filter = ['status', 'prioridade', 'prazo_entrega', 'materiais_baixados', 'checklist_pronto_entrega']
     search_fields = ['numero', 'cliente__nome', 'titulo', 'servico__nome']
     readonly_fields = ['valor_total', 'data_abertura']
-    inlines = [OrdemServicoItemInline, OrdemServicoMaterialInline, PagamentoInline]
+    inlines = [OrdemServicoItemInline, OrdemServicoMaterialInline, PagamentoInline, RegistroAtividadeInline]
 
 
 @admin.register(OrdemServicoItem)
@@ -121,3 +137,11 @@ class PagamentoAdmin(admin.ModelAdmin):
     list_display = ['ordem', 'data_pagamento', 'data_vencimento', 'forma_pagamento', 'parcelas', 'valor', 'status', 'nota_fiscal_emitida']
     list_filter = ['status', 'forma_pagamento', 'data_pagamento', 'data_vencimento', 'nota_fiscal_emitida']
     search_fields = ['ordem__numero', 'ordem__cliente__nome']
+
+
+@admin.register(RegistroAtividade)
+class RegistroAtividadeAdmin(admin.ModelAdmin):
+    list_display = ['ordem', 'acao', 'usuario', 'criado_em']
+    list_filter = ['acao', 'criado_em']
+    search_fields = ['ordem__numero', 'ordem__cliente__nome', 'usuario__username', 'descricao']
+    readonly_fields = ['ordem', 'pagamento', 'usuario', 'acao', 'descricao', 'criado_em']

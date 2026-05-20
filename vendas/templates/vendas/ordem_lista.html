@@ -16,7 +16,7 @@
   </div>
   <div class="card-body p-0">
     <table class="table table-hover mb-0 align-middle">
-      <thead><tr><th>OS</th><th>Cliente</th><th>Título</th><th>Status</th><th>Prioridade</th><th>Prazo</th><th class="text-end">Valor</th></tr></thead>
+      <thead><tr><th>OS</th><th>Cliente</th><th>Título</th><th>Status</th><th>Prioridade</th><th>Prazo</th>{% if not perfil_producao or perfil_gerente %}<th class="text-end">Valor</th>{% endif %}</tr></thead>
       <tbody>
         {% for o in page %}
         <tr class="{% if o.esta_atrasada %}table-danger{% endif %}">
@@ -26,9 +26,9 @@
           <td><span class="badge badge-status-{{ o.status }} rounded-pill">{{ o.get_status_display }}</span></td>
           <td><span class="badge badge-prioridade-{{ o.prioridade }} rounded-pill">{{ o.get_prioridade_display }}</span></td>
           <td>{{ o.prazo_entrega|date:"d/m/Y"|default:"-" }}</td>
-          <td class="text-end">R$ {{ o.valor_total|floatformat:2 }}</td>
+          {% if not perfil_producao or perfil_gerente %}<td class="text-end">R$ {{ o.valor_total|floatformat:2 }}</td>{% endif %}
         </tr>
-        {% empty %}<tr><td colspan="7" class="text-center text-muted py-4">Nenhuma ordem cadastrada</td></tr>{% endfor %}
+        {% empty %}<tr><td colspan="{% if not perfil_producao or perfil_gerente %}7{% else %}6{% endif %}" class="text-center text-muted py-4">Nenhuma ordem cadastrada</td></tr>{% endfor %}
       </tbody>
     </table>
   </div>

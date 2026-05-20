@@ -88,6 +88,16 @@ def _wrapped_field(label, value, x, y, label_width=78, width=28, size=9, line_he
     return commands
 
 
+def _inline_field(label, value, x, y, label_width=64, width=40, size=8, max_lines=1):
+    commands = [_line(label, x, y, size, False, (0, 0, 0))]
+    lines = []
+    for paragraph in str(value or "-").splitlines() or ["-"]:
+        lines.extend(wrap(paragraph, width=width) or [""])
+    for index, line in enumerate(lines[:max_lines]):
+        commands.append(_line(line, x + label_width, y - (index * 11), size, False, (0, 0, 0)))
+    return commands
+
+
 def _circle(cx, cy, radius, color):
     kappa = 0.5522847498
     c = radius * kappa
@@ -103,14 +113,14 @@ def _circle(cx, cy, radius, color):
 
 def _logo_header():
     commands = [
-        _rect(0, PAGE_HEIGHT - 145, PAGE_WIDTH, 145, (0.98, 0.985, 0.99)),
-        b"q 212 0 0 96 48 716 cm /ImLogo Do Q\n",
-        _line("ORCAMENTO", MARGIN + 286, PAGE_HEIGHT - 64, 22, True, (0.10, 0.13, 0.16)),
-        _line("Tecnico de servicos de tornearia", MARGIN + 286, PAGE_HEIGHT - 86, 10, False, (0.34, 0.38, 0.42)),
-        _line("Documento para aprovacao do cliente", MARGIN + 286, PAGE_HEIGHT - 103, 9, False, (0.46, 0.50, 0.54)),
-        _rect(MARGIN + 286, PAGE_HEIGHT - 116, 178, 3, (0.88, 0.12, 0.16)),
-        _line("Av. Cleriston Andrade, 1234 - Centro", MARGIN + 286, PAGE_HEIGHT - 130, 8, False, (0.32, 0.36, 0.40)),
-        _line("Barreiras - BA | CNPJ 00.000.000/0000-00 | Tel. (77) 3612-7408", MARGIN + 286, PAGE_HEIGHT - 142, 8, False, (0.32, 0.36, 0.40)),
+        _rect(0, PAGE_HEIGHT - 108, PAGE_WIDTH, 108, (0.98, 0.985, 0.99)),
+        b"q 172 0 0 78 48 754 cm /ImLogo Do Q\n",
+        _line("ORCAMENTO", MARGIN + 238, PAGE_HEIGHT - 42, 18, True, (0.10, 0.13, 0.16)),
+        _line("Tecnico de servicos de tornearia", MARGIN + 238, PAGE_HEIGHT - 60, 9, False, (0.34, 0.38, 0.42)),
+        _line("Documento para aprovacao do cliente", MARGIN + 238, PAGE_HEIGHT - 75, 8, False, (0.46, 0.50, 0.54)),
+        _rect(MARGIN + 238, PAGE_HEIGHT - 86, 166, 3, (0.88, 0.12, 0.16)),
+        _line("Av. Cleriston Andrade, 1234 - Centro", MARGIN + 238, PAGE_HEIGHT - 98, 7, False, (0.32, 0.36, 0.40)),
+        _line("Barreiras - BA | CNPJ 00.000.000/0000-00 | Tel. (77) 3612-7408", MARGIN + 238, PAGE_HEIGHT - 108, 7, False, (0.32, 0.36, 0.40)),
     ]
     return commands
 
@@ -141,36 +151,34 @@ def gerar_orcamento_pdf(ordem):
     data_geracao = timezone.localdate().strftime("%d/%m/%Y")
 
     commands.extend(_logo_header())
-    y = PAGE_HEIGHT - 170
+    y = PAGE_HEIGHT - 125
 
-    commands.append(_rect(MARGIN, y - 32, PAGE_WIDTH - (MARGIN * 2), 42, (0.08, 0.10, 0.12)))
-    commands.append(_line("ORCAMENTO DE SERVICO", MARGIN + 14, y - 15, 15, True, (1, 1, 1)))
-    commands.append(_line(f"OS #{ordem.numero}", PAGE_WIDTH - 150, y - 15, 13, True, (1, 1, 1)))
-    commands.append(_line(f"Gerado em {data_geracao}", PAGE_WIDTH - 150, y - 29, 8, False, (0.86, 0.88, 0.90)))
-    y -= 58
+    commands.append(_rect(MARGIN, y - 28, PAGE_WIDTH - (MARGIN * 2), 36, (0.08, 0.10, 0.12)))
+    commands.append(_line("ORCAMENTO DE SERVICO", MARGIN + 14, y - 12, 14, True, (1, 1, 1)))
+    commands.append(_line(f"OS #{ordem.numero}", PAGE_WIDTH - 150, y - 12, 12, True, (1, 1, 1)))
+    commands.append(_line(f"Gerado em {data_geracao}", PAGE_WIDTH - 150, y - 24, 7, False, (0.86, 0.88, 0.90)))
+    y -= 46
 
-    left_w = 244
-    right_x = MARGIN + left_w + 12
-    right_w = PAGE_WIDTH - right_x - MARGIN
-    box_h = 124
+    box_w = PAGE_WIDTH - (MARGIN * 2)
+    box_h = 78
     box_y = y - box_h
-    commands.extend(_section_header("DADOS DO CLIENTE", MARGIN, y, left_w))
-    commands.append(_stroke_rect(MARGIN, box_y, left_w, box_h))
-    commands.extend(_field("Codigo", f"#{ordem.cliente.codigo}", MARGIN + 12, y - 38, 72))
-    commands.extend(_wrapped_field("Cliente", ordem.cliente.nome, MARGIN + 12, y - 54, 72, width=29, max_lines=2))
-    commands.extend(_field("Documento", ordem.cliente.documento or "-", MARGIN + 12, y - 78, 72))
-    commands.extend(_field("Telefone", ordem.cliente.telefone or "-", MARGIN + 12, y - 94, 72))
-    commands.extend(_field("Cidade", ordem.cliente.cidade or "-", MARGIN + 12, y - 110, 72))
-
-    commands.extend(_section_header("DADOS DO SERVICO", right_x, y, right_w))
-    commands.append(_stroke_rect(right_x, box_y, right_w, box_h))
-    prazo = ordem.prazo_entrega.strftime("%d/%m/%Y") if ordem.prazo_entrega else "-"
-    commands.extend(_wrapped_field("Servico", f"{ordem.servico.codigo} - {ordem.servico.nome}", right_x + 12, y - 38, 70, width=28, max_lines=2))
-    commands.extend(_wrapped_field("Titulo", ordem.titulo, right_x + 12, y - 62, 70, width=28, max_lines=2))
-    commands.extend(_field("Status", ordem.get_status_display(), right_x + 12, y - 86, 70))
-    commands.extend(_field("Prioridade", ordem.get_prioridade_display(), right_x + 12, y - 102, 70))
-    commands.extend(_field("Prazo", prazo, right_x + 12, y - 118, 70))
-    y = box_y - 24
+    commands.append(_stroke_rect(MARGIN, box_y, box_w, box_h, (0.10, 0.10, 0.10), 0.8))
+    left_x = MARGIN + 6
+    right_x = MARGIN + 345
+    cidade = ordem.cliente.cidade or "-"
+    endereco = ordem.cliente.endereco or "-"
+    cliente_nome = f"{ordem.cliente.codigo} - {ordem.cliente.nome}" if ordem.cliente.codigo else ordem.cliente.nome
+    commands.extend(_inline_field("Cliente:", cliente_nome, left_x, y - 12, 64, width=48, size=8, max_lines=1))
+    commands.extend(_inline_field("Endereco:", endereco, left_x, y - 25, 64, width=48, size=8, max_lines=1))
+    commands.extend(_inline_field("Cidade:", cidade, left_x, y - 38, 64, width=48, size=8, max_lines=1))
+    commands.extend(_inline_field("Email:", ordem.cliente.email or "-", left_x, y - 51, 64, width=48, size=8, max_lines=1))
+    commands.extend(_inline_field("Responsavel Entr.:", ordem.cliente.responsavel or "-", left_x, y - 64, 86, width=40, size=8, max_lines=1))
+    commands.extend(_inline_field("Fone:", ordem.cliente.telefone or "-", right_x, y - 12, 46, width=25, size=8, max_lines=1))
+    commands.extend(_inline_field("Fax:", "-", right_x, y - 25, 46, width=25, size=8, max_lines=1))
+    commands.extend(_inline_field("Celular:", "-", right_x, y - 38, 46, width=25, size=8, max_lines=1))
+    commands.extend(_inline_field("RG/Insc.Est.:", "-", right_x, y - 51, 64, width=22, size=8, max_lines=1))
+    commands.extend(_inline_field("CPF/CNPJ:", ordem.cliente.documento or "-", right_x, y - 64, 64, width=22, size=8, max_lines=1))
+    y = box_y - 18
 
     itens = list(ordem.itens_servico.select_related("servico").all())
     materiais = list(ordem.itens_material.select_related("material").all())
@@ -217,7 +225,7 @@ def gerar_orcamento_pdf(ordem):
         for item in materiais[:5]:
             descricao = item.descricao or item.material.nome
             commands.append(_line(descricao[:46], MARGIN + 14, row_y, 9))
-            commands.append(_line(f"{item.quantidade:.3f} {item.material.get_unidade_display()}"[:16], PAGE_WIDTH - 220, row_y, 9))
+            commands.append(_line(f"{item.quantidade:.2f} {item.material.get_unidade_display()}"[:16], PAGE_WIDTH - 220, row_y, 9))
             commands.append(_line(_money(item.valor_unitario), PAGE_WIDTH - 170, row_y, 9))
             commands.append(_line(_money(item.subtotal), PAGE_WIDTH - 100, row_y, 9, True))
             row_y -= 18
@@ -225,9 +233,7 @@ def gerar_orcamento_pdf(ordem):
         commands.append(_line("Sem materiais informados", MARGIN + 14, row_y, 9, False, (0.42, 0.46, 0.50)))
     y = materials_box_y - 24
 
-    base_orcamento = ordem.valor_servicos_total + ordem.valor_materiais_total + ordem.custo_terceiros
-    margem_total = base_orcamento * (ordem.margem_percentual / Decimal("100"))
-    valor_servicos = ordem.valor_servicos_total + ordem.custo_terceiros + margem_total
+    valor_servicos = ordem.valor_servicos_total + ordem.custo_terceiros
     valor_materiais = ordem.valor_materiais_total
 
     rows = [
@@ -235,10 +241,8 @@ def gerar_orcamento_pdf(ordem):
         ("Materiais", valor_materiais),
         ("Desconto", ordem.desconto),
     ]
-    if ordem.desconto_avista:
-        rows.append(("Desconto a vista (10%)", ordem.desconto_avista))
 
-    fin_box_h = 166 if ordem.forma_pagamento_orcamento in ["CARTAO", "BOLETO"] else 146
+    fin_box_h = 214 if ordem.forma_pagamento_orcamento in ["CARTAO", "BOLETO"] else 190
     fin_box_y = y - fin_box_h
     commands.extend(_section_header("RESUMO DO ORCAMENTO", MARGIN, y, PAGE_WIDTH - (MARGIN * 2)))
     commands.append(_stroke_rect(MARGIN, fin_box_y, PAGE_WIDTH - (MARGIN * 2), fin_box_h))
@@ -275,13 +279,17 @@ def gerar_orcamento_pdf(ordem):
                 10,
             )
         )
-    y = fin_box_y - 24
+    y = fin_box_y - 18
 
-    cond_box_h = 88
+    if y - 84 < 58:
+        pages.append(b"".join(commands))
+        commands, y = _new_page()
+
+    cond_box_h = 84
     cond_box_y = y - cond_box_h
     commands.extend(_section_header("CONDICOES E APROVACAO", MARGIN, y, PAGE_WIDTH - (MARGIN * 2)))
     commands.append(_stroke_rect(MARGIN, cond_box_y, PAGE_WIDTH - (MARGIN * 2), cond_box_h))
-    wrapped, y = _wrapped(
+    wrapped, unused_y = _wrapped(
         "Orcamento sujeito a confirmacao apos analise final da peca, disponibilidade de material e aprovacao do cliente.",
         MARGIN + 14,
         y - 36,
@@ -290,14 +298,14 @@ def gerar_orcamento_pdf(ordem):
         line_height=12,
     )
     commands.extend(wrapped)
-    sign_y = cond_box_y + 18
+    sign_y = cond_box_y + 28
     commands.append(_hline(MARGIN + 38, MARGIN + 210, sign_y))
     commands.append(_hline(PAGE_WIDTH - MARGIN - 210, PAGE_WIDTH - MARGIN - 38, sign_y))
     commands.append(_line("Responsavel G2", MARGIN + 76, sign_y - 14, 8, False, (0.42, 0.46, 0.50)))
     commands.append(_line("Aprovacao do cliente", PAGE_WIDTH - MARGIN - 178, sign_y - 14, 8, False, (0.42, 0.46, 0.50)))
 
-    commands.append(_line("G2 Torneadora", MARGIN, 32, 8, True, (0.32, 0.36, 0.40)))
-    commands.append(_line(f"Orcamento OS #{ordem.numero} - {data_geracao}", PAGE_WIDTH - 190, 32, 8, False, (0.32, 0.36, 0.40)))
+    commands.append(_line("G2 Torneadora", MARGIN, 18, 8, True, (0.32, 0.36, 0.40)))
+    commands.append(_line(f"Orcamento OS #{ordem.numero} - {data_geracao}", PAGE_WIDTH - 190, 18, 8, False, (0.32, 0.36, 0.40)))
 
     pages.append(b"".join(commands))
     return _build_pdf(pages)

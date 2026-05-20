@@ -1,0 +1,53 @@
+{% extends 'vendas/base.html' %}
+{% block title %}Movimentações de Materiais{% endblock %}
+{% block page_title %}<i class="bi bi-clock-history me-2"></i>Movimentações de Materiais{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header bg-white">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-5">
+        <label class="form-label small fw-semibold">Material</label>
+        <select class="form-select" name="material">
+          <option value="">Todos</option>
+          {% for material in materiais %}
+          <option value="{{ material.pk }}" {% if filtros.material == material.pk|stringformat:"s" %}selected{% endif %}>{{ material.codigo }} - {{ material.nome }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold">Tipo</label>
+        <select class="form-select" name="tipo">
+          <option value="">Todos</option>
+          {% for v,l in tipo_choices %}
+          <option value="{{ v }}" {% if filtros.tipo == v %}selected{% endif %}>{{ l }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2"><button class="btn btn-outline-secondary"><i class="bi bi-funnel"></i> Filtrar</button></div>
+      <div class="col-md-2 text-end"><a class="btn btn-outline-primary" href="{% url 'material_lista' %}"><i class="bi bi-box-seam"></i> Materiais</a></div>
+    </form>
+  </div>
+  <div class="card-body p-0">
+    <table class="table table-hover mb-0 align-middle">
+      <thead><tr><th>Data</th><th>Material</th><th>Tipo</th><th>OS</th><th class="text-end">Qtd</th><th class="text-end">Anterior</th><th class="text-end">Atual</th><th>Usuário</th><th>Obs.</th></tr></thead>
+      <tbody>
+        {% for mov in page %}
+        <tr>
+          <td>{{ mov.data|date:"d/m/Y H:i" }}</td>
+          <td>{{ mov.material.codigo }} - {{ mov.material.nome }}</td>
+          <td>{{ mov.get_tipo_display }}</td>
+          <td>{% if mov.ordem %}<a href="{% url 'ordem_detalhe' mov.ordem.pk %}">#{{ mov.ordem.numero }}</a>{% else %}-{% endif %}</td>
+          <td class="text-end">{{ mov.quantidade|floatformat:2 }}</td>
+          <td class="text-end">{{ mov.estoque_anterior|floatformat:2 }}</td>
+          <td class="text-end">{{ mov.estoque_posterior|floatformat:2 }}</td>
+          <td>{{ mov.usuario.username|default:"-" }}</td>
+          <td>{{ mov.observacao|truncatechars:35|default:"-" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="9" class="text-center text-muted py-4">Nenhuma movimentação registrada</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

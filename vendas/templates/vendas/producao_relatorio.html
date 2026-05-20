@@ -1,0 +1,69 @@
+{% extends 'vendas/base.html' %}
+{% block title %}Produtividade{% endblock %}
+{% block page_title %}<i class="bi bi-clipboard-data me-2"></i>Produtividade da Produção{% endblock %}
+{% block content %}
+<div class="card mb-3">
+  <div class="card-body">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-3"><label class="form-label">Início</label><input type="date" class="form-control" name="inicio" value="{{ inicio }}"></div>
+      <div class="col-md-3"><label class="form-label">Fim</label><input type="date" class="form-control" name="fim" value="{{ fim }}"></div>
+      <div class="col-md-3"><button class="btn btn-primary"><i class="bi bi-funnel"></i> Filtrar</button></div>
+      <div class="col-md-3 text-end"><a class="btn btn-outline-secondary" href="{% url 'producao_kanban' %}"><i class="bi bi-kanban"></i> Kanban</a></div>
+    </form>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="stat-card"><div class="stat-label">Finalizadas no período</div><div class="stat-value">{{ finalizadas.count }}</div></div></div>
+  <div class="col-md-3"><div class="stat-card" style="border-left-color:#3b82f6;"><div class="stat-label">Em produção</div><div class="stat-value">{{ em_producao.count }}</div></div></div>
+  <div class="col-md-3"><div class="stat-card" style="border-left-color:#8b5cf6;"><div class="stat-label">Aguardando material</div><div class="stat-value">{{ aguardando_material.count }}</div></div></div>
+  <div class="col-md-3"><div class="stat-card" style="border-left-color:#ef4444;"><div class="stat-label">Atrasadas</div><div class="stat-value">{{ atrasadas.count }}</div></div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header bg-white"><strong>Indicadores</strong></div>
+      <div class="card-body">
+        <div class="d-flex justify-content-between border-bottom py-2"><span>Tempo médio de produção</span><strong>{% if tempo_medio_horas %}{{ tempo_medio_horas|floatformat:1 }} h{% else %}-{% endif %}</strong></div>
+        <div class="d-flex justify-content-between border-bottom py-2"><span>OS em execução agora</span><strong>{{ em_producao.count }}</strong></div>
+        <div class="d-flex justify-content-between border-bottom py-2"><span>OS aguardando material</span><strong>{{ aguardando_material.count }}</strong></div>
+        <div class="d-flex justify-content-between py-2"><span>OS atrasadas abertas</span><strong>{{ atrasadas.count }}</strong></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header bg-white"><strong>Serviços mais finalizados</strong></div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0 align-middle">
+          <thead><tr><th>Serviço</th><th class="text-end">Qtd</th><th class="text-end">Total</th></tr></thead>
+          <tbody>
+            {% for item in ranking_servicos %}
+            <tr><td>{{ item.servico__nome }}</td><td class="text-end">{{ item.qtd }}</td><td class="text-end">R$ {{ item.total|floatformat:2 }}</td></tr>
+            {% empty %}
+            <tr><td colspan="3" class="text-center text-muted py-3">Sem serviços finalizados no período</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card mt-3">
+  <div class="card-header bg-white"><strong>OS atrasadas em aberto</strong></div>
+  <div class="card-body p-0">
+    <table class="table table-sm mb-0 align-middle">
+      <thead><tr><th>OS</th><th>Cliente</th><th>Serviço</th><th>Prazo</th><th>Prioridade</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for o in atrasadas %}
+        <tr><td><a href="{% url 'ordem_detalhe' o.pk %}">#{{ o.numero }}</a></td><td>{{ o.cliente.nome }}</td><td>{{ o.titulo }}</td><td>{{ o.prazo_entrega|date:"d/m/Y" }}</td><td><span class="badge badge-prioridade-{{ o.prioridade }}">{{ o.get_prioridade_display }}</span></td><td><span class="badge badge-status-{{ o.status }}">{{ o.get_status_display }}</span></td></tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-muted py-3">Nenhuma OS atrasada</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -8,9 +8,13 @@
       <input class="form-control" name="q" value="{{ q }}" placeholder="Buscar por código ou material">
       <button class="btn btn-outline-secondary"><i class="bi bi-search"></i></button>
     </form>
-    {% if perfil_gerente or perfil_producao %}
-    <a class="btn btn-primary" href="{% url 'material_novo' %}"><i class="bi bi-plus"></i> Material</a>
-    {% endif %}
+    <div class="d-flex gap-2">
+      <a class="btn btn-outline-warning" href="{% url 'material_estoque_baixo' %}"><i class="bi bi-exclamation-triangle"></i> Baixo</a>
+      <a class="btn btn-outline-secondary" href="{% url 'material_movimentacoes' %}"><i class="bi bi-clock-history"></i> Histórico</a>
+      {% if perfil_gerente or perfil_producao %}
+      <a class="btn btn-primary" href="{% url 'material_novo' %}"><i class="bi bi-plus"></i> Material</a>
+      {% endif %}
+    </div>
   </div>
   <div class="card-body p-0">
     <table class="table table-hover mb-0 align-middle">
@@ -21,11 +25,13 @@
           <td class="fw-semibold">{{ m.codigo }}</td>
           <td>{{ m.nome }}</td>
           <td>{{ m.get_unidade_display }}</td>
-          <td class="text-end">{{ m.estoque_atual|floatformat:3 }}</td>
-          <td class="text-end">{{ m.estoque_minimo|floatformat:3 }}</td>
+          <td class="text-end">{{ m.estoque_atual|floatformat:2 }}</td>
+          <td class="text-end">{{ m.estoque_minimo|floatformat:2 }}</td>
           <td class="text-end">R$ {{ m.valor_unitario|floatformat:2 }}</td>
           <td class="text-end">
             {% if perfil_gerente or perfil_producao %}
+            <a class="btn btn-sm btn-outline-success" href="{% url 'material_entrada' m.pk %}" title="Entrada"><i class="bi bi-box-arrow-in-down"></i></a>
+            <a class="btn btn-sm btn-outline-warning" href="{% url 'material_ajuste' m.pk %}" title="Ajuste"><i class="bi bi-sliders"></i></a>
             <a class="btn btn-sm btn-outline-primary" href="{% url 'material_editar' m.pk %}"><i class="bi bi-pencil"></i></a>
             {% endif %}
           </td>

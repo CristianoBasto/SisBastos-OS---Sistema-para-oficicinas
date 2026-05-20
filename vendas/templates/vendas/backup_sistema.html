@@ -1,0 +1,27 @@
+{% extends 'vendas/base.html' %}
+{% block title %}Backup e Exportação{% endblock %}
+{% block page_title %}<i class="bi bi-shield-check me-2"></i>Backup e Exportação{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header bg-white"><strong>Backup do banco</strong></div>
+      <div class="card-body">
+        <p class="text-muted">Baixe uma cópia do banco SQLite atual do sistema.</p>
+        <a class="btn btn-primary" href="{% url 'backup_banco' %}"><i class="bi bi-download"></i> Baixar backup</a>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header bg-white"><strong>Exportações CSV</strong></div>
+      <div class="card-body d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-secondary" href="{% url 'exportar_clientes_csv' %}"><i class="bi bi-people"></i> Clientes</a>
+        <a class="btn btn-outline-secondary" href="{% url 'exportar_ordens_csv' %}"><i class="bi bi-clipboard-check"></i> Ordens</a>
+        <a class="btn btn-outline-secondary" href="{% url 'exportar_pagamentos_csv' %}"><i class="bi bi-receipt"></i> Pagamentos</a>
+        <a class="btn btn-outline-secondary" href="{% url 'exportar_materiais_csv' %}"><i class="bi bi-box-seam"></i> Materiais</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

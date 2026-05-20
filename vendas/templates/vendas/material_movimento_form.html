@@ -1,0 +1,41 @@
+{% extends 'vendas/base.html' %}
+{% block title %}{{ titulo }}{% endblock %}
+{% block page_title %}<i class="bi bi-box-seam me-2"></i>{{ titulo }}{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header bg-white">
+    <strong>{{ material.codigo }} - {{ material.nome }}</strong>
+  </div>
+  <div class="card-body">
+    <div class="alert alert-light border">
+      Estoque atual: <strong>{{ material.estoque_atual|floatformat:2 }} {{ material.get_unidade_display }}</strong>
+    </div>
+    <form method="post" class="row g-3">
+      {% csrf_token %}
+      {% if tipo == 'entrada' %}
+      <div class="col-md-4">
+        <label class="form-label">Quantidade de entrada</label>
+        <input class="form-control" type="number" step="0.01" min="0.01" name="quantidade" required autofocus>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label">Valor unitário</label>
+        <input class="form-control" type="number" step="0.01" min="0" name="valor_unitario" value="{{ material.valor_unitario|floatformat:2 }}">
+      </div>
+      {% else %}
+      <div class="col-md-4">
+        <label class="form-label">Novo estoque</label>
+        <input class="form-control" type="number" step="0.01" min="0" name="estoque_atual" value="{{ material.estoque_atual|floatformat:2 }}" required autofocus>
+      </div>
+      {% endif %}
+      <div class="col-12">
+        <label class="form-label">Observação</label>
+        <textarea class="form-control" name="observacao" rows="3"></textarea>
+      </div>
+      <div class="col-12 d-flex gap-2">
+        <button class="btn btn-primary" type="submit"><i class="bi bi-check2"></i> Salvar</button>
+        <a class="btn btn-outline-secondary" href="{% url 'material_lista' %}">Cancelar</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

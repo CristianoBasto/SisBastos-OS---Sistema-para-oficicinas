@@ -16,18 +16,19 @@
   }
   body { background: #e2ecf5; font-family: 'Segoe UI', sans-serif; }
   .sidebar {
-    width: var(--sidebar-w); min-height: 100vh; background: var(--cor-sidebar);
+    width: var(--sidebar-w); height: 100vh; background: var(--cor-sidebar);
     position: fixed; top: 0; left: 0; z-index: 100; display: flex; flex-direction: column;
     box-shadow: 2px 0 8px rgba(0,0,0,.25);
+    overflow: hidden;
   }
   .sidebar-brand {
-    padding: .8rem 1rem; background: #08090b;
+    flex: 0 0 auto; padding: .65rem .9rem; background: #08090b;
     border-bottom: 2px solid var(--cor-secundaria);
   }
-  .sidebar-logo { display: block; width: 100%; height: auto; max-height: 92px; object-fit: contain; }
-  .sidebar-nav { flex: 1; padding: .5rem 0; overflow-y: auto; }
+  .sidebar-logo { display: block; width: 100%; height: auto; max-height: 78px; object-fit: contain; }
+  .sidebar-nav { flex: 1 1 auto; min-height: 0; padding: .4rem 0 .8rem; overflow-y: auto; scrollbar-width: thin; }
   .sidebar-nav .nav-link {
-    color: rgba(255,255,255,.75); padding: .55rem 1.2rem;
+    color: rgba(255,255,255,.75); padding: .48rem 1.2rem;
     font-size: .875rem; display: flex; align-items: center; gap: .6rem;
     border-radius: 0; transition: all .15s;
   }
@@ -37,7 +38,7 @@
   }
   .sidebar-nav .nav-link .bi { font-size: 1rem; width: 18px; }
   .sidebar-section {
-    padding: .4rem 1rem .2rem; font-size: .7rem; font-weight: 600;
+    padding: .32rem 1rem .15rem; font-size: .7rem; font-weight: 600;
     text-transform: uppercase; color: rgba(255,255,255,.4); letter-spacing: 1px;
   }
   .main-content { margin-left: var(--sidebar-w); padding: 0; min-height: 100vh; }
@@ -109,27 +110,41 @@
     <a href="{% url 'ordem_lista' %}" class="nav-link {% if 'ordem' in request.resolver_match.url_name %}active{% endif %}">
       <i class="bi bi-clipboard-check"></i> Ordens
     </a>
+    {% if perfil_gerente or perfil_producao %}
+      <a href="{% url 'producao_kanban' %}" class="nav-link {% if request.resolver_match.url_name == 'producao_kanban' %}active{% endif %}">
+        <i class="bi bi-kanban"></i> Produção
+      </a>
+      <a href="{% url 'producao_relatorio' %}" class="nav-link {% if request.resolver_match.url_name == 'producao_relatorio' %}active{% endif %}">
+        <i class="bi bi-clipboard-data"></i> Produtividade
+      </a>
+    {% endif %}
 
-    <div class="sidebar-section mt-2">Financeiro</div>
-    <a href="{% url 'pagamento_novo' %}" class="nav-link {% if request.resolver_match.url_name == 'pagamento_novo' %}active{% endif %}">
-      <i class="bi bi-cash-coin"></i> Novo Pagamento
-    </a>
-    <a href="{% url 'pagamento_lista' %}" class="nav-link {% if request.resolver_match.url_name == 'pagamento_lista' %}active{% endif %}">
-      <i class="bi bi-receipt"></i> Pagamentos
-    </a>
-    <a href="{% url 'relatorio_tornearia' %}" class="nav-link {% if request.resolver_match.url_name == 'relatorio_tornearia' %}active{% endif %}">
-      <i class="bi bi-bar-chart-fill"></i> Relatórios
-    </a>
+    {% if perfil_gerente or perfil_financeiro %}
+      <div class="sidebar-section mt-2">Financeiro</div>
+      <a href="{% url 'pagamento_novo' %}" class="nav-link {% if request.resolver_match.url_name == 'pagamento_novo' %}active{% endif %}">
+        <i class="bi bi-cash-coin"></i> Novo Pagamento
+      </a>
+      <a href="{% url 'financeiro_receber' %}" class="nav-link {% if request.resolver_match.url_name == 'financeiro_receber' %}active{% endif %}">
+        <i class="bi bi-calendar2-check"></i> Contas a Receber
+      </a>
+      <a href="{% url 'pagamento_lista' %}" class="nav-link {% if request.resolver_match.url_name == 'pagamento_lista' %}active{% endif %}">
+        <i class="bi bi-receipt"></i> Pagamentos
+      </a>
+      <a href="{% url 'relatorio_tornearia' %}" class="nav-link {% if request.resolver_match.url_name == 'relatorio_tornearia' %}active{% endif %}">
+        <i class="bi bi-bar-chart-fill"></i> Relatórios
+      </a>
+    {% endif %}
 
-    <div class="sidebar-section mt-2">Sistema</div>
     {% if perfil_gerente %}
+      <div class="sidebar-section mt-2">Sistema</div>
       <a href="{% url 'usuario_lista' %}" class="nav-link {% if 'usuario' in request.resolver_match.url_name %}active{% endif %}">
         <i class="bi bi-person-gear"></i> Usuários
       </a>
-    {% endif %}
-    {% if perfil_gerente %}
       <a href="/admin/" class="nav-link" target="_blank">
         <i class="bi bi-gear-fill"></i> Admin
+      </a>
+      <a href="{% url 'backup_sistema' %}" class="nav-link {% if 'backup' in request.resolver_match.url_name or 'exportar' in request.resolver_match.url_name %}active{% endif %}">
+        <i class="bi bi-shield-check"></i> Backup
       </a>
     {% endif %}
     <a href="{% url 'logout' %}" class="nav-link">

@@ -1,0 +1,70 @@
+{% extends 'vendas/base.html' %}
+{% block title %}Produção{% endblock %}
+{% block page_title %}<i class="bi bi-kanban me-2"></i>Quadro de Produção{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-end mb-3">
+  <a class="btn btn-outline-primary" href="{% url 'producao_relatorio' %}"><i class="bi bi-clipboard-data"></i> Produtividade</a>
+</div>
+{% if prioridades_dia %}
+<div class="card mb-3">
+  <div class="card-header bg-white"><strong>Prioridades do dia</strong></div>
+  <div class="card-body p-0">
+    <table class="table table-sm mb-0 align-middle">
+      <thead><tr><th>OS</th><th>Cliente</th><th>Serviço</th><th>Prazo</th><th>Prioridade</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for o in prioridades_dia %}
+        <tr class="{% if o.esta_atrasada %}table-danger{% endif %}">
+          <td><a class="fw-semibold text-decoration-none" href="{% url 'ordem_detalhe' o.pk %}">#{{ o.numero }}</a></td>
+          <td>{{ o.cliente.nome|truncatechars:30 }}</td>
+          <td>{{ o.titulo|truncatechars:42 }}</td>
+          <td>{{ o.prazo_entrega|date:"d/m/Y"|default:"Sem prazo" }}</td>
+          <td><span class="badge badge-prioridade-{{ o.prioridade }}">{{ o.get_prioridade_display }}</span></td>
+          <td><span class="badge badge-status-{{ o.status }}">{{ o.get_status_display }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+<div class="row g-3">
+  {% for coluna in colunas %}
+  <div class="col-lg-3">
+    <div class="card h-100">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <strong>{{ coluna.label }}</strong>
+        <span class="badge text-bg-secondary">{{ coluna.ordens|length }}</span>
+      </div>
+      <div class="card-body p-2" style="min-height:420px;">
+        {% for o in coluna.ordens %}
+        <div class="border rounded bg-white p-2 mb-2">
+          <div class="d-flex justify-content-between align-items-start gap-2">
+            <a class="fw-semibold text-decoration-none" href="{% url 'ordem_detalhe' o.pk %}">#{{ o.numero }}</a>
+            <span class="badge badge-prioridade-{{ o.prioridade }}">{{ o.get_prioridade_display }}</span>
+          </div>
+          <div class="small fw-semibold mt-1">{{ o.titulo|truncatechars:48 }}</div>
+          <div class="small text-muted">{{ o.cliente.nome|truncatechars:34 }}</div>
+          <div class="small mt-1 {% if o.esta_atrasada %}text-danger fw-semibold{% else %}text-muted{% endif %}">
+            Prazo: {{ o.prazo_entrega|date:"d/m/Y"|default:"Sem prazo" }}
+          </div>
+          <div class="small text-muted">Materiais: {% if o.materiais_baixados %}baixados{% else %}pendentes{% endif %}</div>
+          <form method="post" action="{% url 'ordem_alterar_status' o.pk %}" class="mt-2 d-flex gap-1">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{% url 'producao_kanban' %}">
+            <select class="form-select form-select-sm" name="status">
+              {% for v,l in status_choices %}
+              <option value="{{ v }}" {% if o.status == v %}selected{% endif %}>{{ l }}</option>
+              {% endfor %}
+            </select>
+            <button class="btn btn-sm btn-outline-primary" title="Mover"><i class="bi bi-arrow-right"></i></button>
+          </form>
+        </div>
+        {% empty %}
+        <div class="text-center text-muted small py-4">Nenhuma OS</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

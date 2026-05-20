@@ -1,0 +1,32 @@
+{% extends 'vendas/base.html' %}
+{% block title %}Registrar Entrega{% endblock %}
+{% block page_title %}<i class="bi bi-box-arrow-right me-2"></i>Registrar Entrega{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header bg-white">
+    <strong>OS #{{ ordem.numero }} - {{ ordem.cliente.nome }}</strong>
+  </div>
+  <div class="card-body">
+    <form method="post" class="row g-3">
+      {% csrf_token %}
+      <div class="col-md-6">
+        <label class="form-label">Recebido por</label>
+        <input class="form-control" name="recebido_por" value="{{ ordem.recebido_por }}" required autofocus>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label">Documento do recebedor</label>
+        <input class="form-control" name="documento_recebedor" value="{{ ordem.documento_recebedor }}">
+      </div>
+      <div class="col-12">
+        <div class="alert alert-light border mb-0">
+          Ao confirmar, a OS será marcada como <strong>Entregue</strong> e o comprovante de entrega ficará disponível em PDF.
+        </div>
+      </div>
+      <div class="col-12 d-flex gap-2">
+        <button class="btn btn-success" type="submit"><i class="bi bi-check2"></i> Confirmar entrega</button>
+        <a class="btn btn-outline-secondary" href="{% url 'ordem_detalhe' ordem.pk %}">Cancelar</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -346,6 +346,7 @@ class Material(models.Model):
         ('M3', 'Metro cúbico'),
         ('LT', 'Litro'),
         ('ML', 'Mililitro'),
+        ('SC', 'Saco'),
         ('BARRA', 'Barra'),
         ('CHAPA', 'Chapa'),
         ('TUBO', 'Tubo'),
@@ -355,8 +356,8 @@ class Material(models.Model):
     nome = models.CharField(max_length=150, verbose_name='Material')
     descricao = models.TextField(blank=True, verbose_name='Descrição')
     unidade = models.CharField(max_length=20, choices=UNIDADE_CHOICES, default='UN', verbose_name='Unidade')
-    estoque_atual = models.DecimalField(max_digits=12, decimal_places=3, default=0, verbose_name='Estoque Atual')
-    estoque_minimo = models.DecimalField(max_digits=12, decimal_places=3, default=0, verbose_name='Estoque Mínimo')
+    estoque_atual = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name='Estoque Atual')
+    estoque_minimo = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name='Estoque Mínimo')
     valor_unitario = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name='Valor Unitário')
     ativo = models.BooleanField(default=True, verbose_name='Ativo')
 
@@ -384,6 +385,43 @@ class Material(models.Model):
     @property
     def estoque_baixo(self):
         return self.estoque_minimo > 0 and self.estoque_atual <= self.estoque_minimo
+
+
+class MovimentacaoMaterial(models.Model):
+    """Histórico de entradas, baixas e ajustes de materiais da tornearia."""
+    TIPO_CHOICES = [
+        ('ENTRADA', 'Entrada'),
+        ('BAIXA_OS', 'Baixa por OS'),
+        ('AJUSTE', 'Ajuste'),
+    ]
+
+    material = models.ForeignKey(
+        Material, on_delete=models.PROTECT,
+        related_name='movimentacoes', verbose_name='Material'
+    )
+    ordem = models.ForeignKey(
+        'OrdemServico', on_delete=models.SET_NULL,
+        related_name='movimentacoes_materiais', null=True, blank=True,
+        verbose_name='Ordem de Serviço'
+    )
+    tipo = models.CharField(max_length=20, choices=TIPO_CHOICES, verbose_name='Tipo')
+    quantidade = models.DecimalField(max_digits=12, decimal_places=2, verbose_name='Quantidade')
+    estoque_anterior = models.DecimalField(max_digits=12, decimal_places=2, verbose_name='Estoque Anterior')
+    estoque_posterior = models.DecimalField(max_digits=12, decimal_places=2, verbose_name='Estoque Posterior')
+    observacao = models.TextField(blank=True, verbose_name='Observação')
+    usuario = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        verbose_name='Usuário'
+    )
+    data = models.DateTimeField(auto_now_add=True, verbose_name='Data')
+
+    class Meta:
+        verbose_name = 'Movimentação de Material'
+        verbose_name_plural = 'Movimentações de Materiais'
+        ordering = ['-data']
+
+    def __str__(self):
+        return f'{self.get_tipo_display()} - {self.material.nome} ({self.quantidade})'
 
 
 class OrdemServico(models.Model):
@@ -426,7 +464,21 @@ class OrdemServico(models.Model):
     prazo_entrega = models.DateField(null=True, blank=True, verbose_name='Prazo')
     medidas = models.TextField(blank=True, verbose_name='Medidas')
     desenho_referencia = models.FileField(upload_to='ordens/desenhos/', blank=True, null=True, verbose_name='Desenho/Referência')
+    orcamento_pdf = models.FileField(upload_to='ordens/orcamentos/', blank=True, null=True, verbose_name='Orçamento PDF')
+    foto_peca = models.FileField(upload_to='ordens/fotos/', blank=True, null=True, verbose_name='Foto da Peça')
     observacoes_tecnicas = models.TextField(blank=True, verbose_name='Observações Técnicas')
+    observacao_interna = models.TextField(blank=True, verbose_name='Observação Interna da Produção')
+    checklist_material_separado = models.BooleanField(default=False, verbose_name='Material Separado')
+    checklist_peca_medida = models.BooleanField(default=False, verbose_name='Peça Medida')
+    checklist_servico_iniciado = models.BooleanField(default=False, verbose_name='Serviço Iniciado')
+    checklist_conferencia_final = models.BooleanField(default=False, verbose_name='Conferência Final')
+    checklist_pronto_entrega = models.BooleanField(default=False, verbose_name='Pronto para Entrega')
+    producao_inicio = models.DateTimeField(null=True, blank=True, verbose_name='Início da Produção')
+    producao_fim = models.DateTimeField(null=True, blank=True, verbose_name='Fim da Produção')
+    materiais_baixados = models.BooleanField(default=False, verbose_name='Materiais Baixados')
+    data_entrega = models.DateTimeField(null=True, blank=True, verbose_name='Data de Entrega')
+    recebido_por = models.CharField(max_length=150, blank=True, verbose_name='Recebido Por')
+    documento_recebedor = models.CharField(max_length=30, blank=True, verbose_name='Documento do Recebedor')
     custo_material = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name='Custo de Material')
     custo_mao_obra = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name='Custo de Mão de Obra')
     custo_terceiros = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name='Custo de Terceiros')
@@ -510,30 +562,32 @@ class OrdemServico(models.Model):
             and self.status not in ['ENTREGUE', 'CANCELADO']
         )
 
+    @property
+    def tempo_producao(self):
+        if not self.producao_inicio:
+            return None
+        fim = self.producao_fim
+        if not fim:
+            from django.utils import timezone
+            fim = timezone.now()
+        return fim - self.producao_inicio
+
     def calcular_valor_total(self):
         base = self.valor_servicos_total + self.custo_total
-        margem = base * (self.margem_percentual / Decimal('100'))
-        total_sem_desconto = base + margem
-        desconto_total = self.desconto
-        if self.forma_pagamento_orcamento == 'A_VISTA':
-            desconto_total += total_sem_desconto * Decimal('0.10')
-        total = total_sem_desconto - desconto_total
+        total = base - self.desconto
         return max(total, Decimal('0.00'))
 
     @property
     def desconto_avista(self):
-        if self.forma_pagamento_orcamento != 'A_VISTA':
-            return Decimal('0.00')
-        base = self.valor_servicos_total + self.custo_total
-        margem = base * (self.margem_percentual / Decimal('100'))
-        return (base + margem) * Decimal('0.10')
+        return Decimal('0.00')
 
     @property
     def desconto_total_orcamento(self):
-        return self.desconto + self.desconto_avista
+        return self.desconto
 
     def save(self, *args, **kwargs):
         self.custo_mao_obra = Decimal('0.00')
+        self.margem_percentual = Decimal('0.00')
         if self.pk:
             self.custo_material = self.valor_materiais_total
         if self.forma_pagamento_orcamento not in ['CARTAO', 'BOLETO']:
@@ -589,7 +643,7 @@ class OrdemServicoMaterial(models.Model):
         related_name='itens_ordem', verbose_name='Material'
     )
     descricao = models.CharField(max_length=180, blank=True, verbose_name='Descrição')
-    quantidade = models.DecimalField(max_digits=12, decimal_places=3, default=1, verbose_name='Quantidade')
+    quantidade = models.DecimalField(max_digits=12, decimal_places=2, default=1, verbose_name='Quantidade')
     valor_unitario = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name='Valor Unitário')
 
     class Meta:
@@ -655,3 +709,40 @@ class Pagamento(models.Model):
         else:
             self.parcelas = max(1, min(self.parcelas or 1, 3))
         super().save(*args, **kwargs)
+
+
+class RegistroAtividade(models.Model):
+    ACAO_CHOICES = [
+        ('OS_CRIADA', 'OS criada'),
+        ('STATUS_ALTERADO', 'Status alterado'),
+        ('PAGAMENTO_GERADO', 'Pagamento gerado'),
+        ('PAGAMENTO_EDITADO', 'Pagamento editado'),
+        ('PAGAMENTO_EXCLUIDO', 'Pagamento excluído'),
+        ('ENTREGA_REGISTRADA', 'Entrega registrada'),
+    ]
+
+    ordem = models.ForeignKey(
+        OrdemServico, on_delete=models.CASCADE,
+        related_name='atividades', verbose_name='Ordem de Serviço'
+    )
+    pagamento = models.ForeignKey(
+        Pagamento, on_delete=models.SET_NULL,
+        related_name='atividades', null=True, blank=True,
+        verbose_name='Pagamento'
+    )
+    usuario = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        verbose_name='Usuário'
+    )
+    acao = models.CharField(max_length=30, choices=ACAO_CHOICES, verbose_name='Ação')
+    descricao = models.TextField(blank=True, verbose_name='Descrição')
+    criado_em = models.DateTimeField(auto_now_add=True, verbose_name='Criado em')
+
+    class Meta:
+        verbose_name = 'Registro de Atividade'
+        verbose_name_plural = 'Registros de Atividade'
+        ordering = ['-criado_em']
+
+    def __str__(self):
+        usuario = self.usuario.username if self.usuario else 'Sistema'
+        return f'{self.get_acao_display()} - OS #{self.ordem.numero} - {usuario}'
