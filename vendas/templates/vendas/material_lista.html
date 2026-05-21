@@ -11,6 +11,7 @@
     <div class="d-flex gap-2">
       <a class="btn btn-outline-warning" href="{% url 'material_estoque_baixo' %}"><i class="bi bi-exclamation-triangle"></i> Baixo</a>
       <a class="btn btn-outline-secondary" href="{% url 'material_movimentacoes' %}"><i class="bi bi-clock-history"></i> Histórico</a>
+      <a class="btn btn-outline-primary" href="{% url 'relatorio_estoque' %}"><i class="bi bi-file-earmark-bar-graph"></i> Relatório</a>
       {% if perfil_gerente or perfil_producao %}
       <a class="btn btn-primary" href="{% url 'material_novo' %}"><i class="bi bi-plus"></i> Material</a>
       {% endif %}

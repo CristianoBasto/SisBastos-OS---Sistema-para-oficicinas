@@ -18,6 +18,8 @@ import json
 import csv
 import os
 import re
+import shutil
+import subprocess
 import urllib.error
 import urllib.request
 
@@ -25,7 +27,7 @@ from .models import (
     Comprador, Produto, Categoria, EntradaEstoque,
     Venda, ItemVenda, FormaPagamento,
     Cliente, ServicoPeca, Material, MovimentacaoMaterial,
-    OrdemServico, OrdemServicoItem, OrdemServicoMaterial, Pagamento, RegistroAtividade
+    OrdemServico, OrdemServicoItem, OrdemServicoMaterial, Pagamento, OrdemFaturamento, RegistroAtividade
 )
 
 
@@ -834,6 +836,7 @@ def material_entrada(request, pk):
                 material=material,
                 tipo='ENTRADA',
                 quantidade=quantidade,
+                valor_unitario=material.valor_unitario,
                 estoque_anterior=estoque_anterior,
                 estoque_posterior=material.estoque_atual,
                 observacao=request.POST.get('observacao', ''),
@@ -866,6 +869,7 @@ def material_ajuste(request, pk):
                 material=material,
                 tipo='AJUSTE',
                 quantidade=diferenca,
+                valor_unitario=material.valor_unitario,
                 estoque_anterior=estoque_anterior,
                 estoque_posterior=material.estoque_atual,
                 observacao=request.POST.get('observacao', ''),
@@ -904,6 +908,99 @@ def material_estoque_baixo(request):
     return render(request, 'vendas/material_estoque_baixo.html', {'materiais': materiais})
 
 
+def _relatorio_estoque_context(params):
+    hoje = timezone.localdate()
+    mes_ref = params.get('mes') or hoje.strftime('%Y-%m')
+    if not re.match(r'^\d{4}-\d{2}$', mes_ref):
+        mes_ref = hoje.strftime('%Y-%m')
+    ano, mes_numero = [int(parte) for parte in mes_ref.split('-')]
+    inicio_mes = date(ano, mes_numero, 1)
+    if mes_numero == 12:
+        fim_mes = date(ano + 1, 1, 1) - timedelta(days=1)
+    else:
+        fim_mes = date(ano, mes_numero + 1, 1) - timedelta(days=1)
+
+    material_id = params.get('material') or ''
+    tipo = params.get('tipo') or ''
+    estoque_baixo = params.get('estoque_baixo') == '1'
+
+    movimentacoes = MovimentacaoMaterial.objects.select_related(
+        'material', 'ordem', 'usuario'
+    ).filter(
+        data__date__gte=inicio_mes,
+        data__date__lte=fim_mes,
+    ).order_by('-data', '-id')
+
+    if material_id:
+        movimentacoes = movimentacoes.filter(material_id=material_id)
+    if tipo:
+        movimentacoes = movimentacoes.filter(tipo=tipo)
+    if estoque_baixo:
+        movimentacoes = movimentacoes.filter(
+            material__estoque_minimo__gt=0,
+            material__estoque_atual__lte=F('material__estoque_minimo'),
+        )
+
+    movimentacoes_lista = list(movimentacoes)
+    materiais = Material.objects.filter(ativo=True).order_by('nome')
+    materiais_estoque = list(Material.objects.filter(ativo=True))
+    valor_total_estoque = sum(
+        (m.estoque_atual * m.valor_unitario for m in materiais_estoque),
+        Decimal('0.00'),
+    )
+    materiais_baixo_qtd = sum(1 for m in materiais_estoque if m.estoque_baixo)
+
+    resumo_tipos = {}
+    for tipo_codigo, tipo_label in MovimentacaoMaterial.TIPO_CHOICES:
+        itens = [mov for mov in movimentacoes_lista if mov.tipo == tipo_codigo]
+        resumo_tipos[tipo_codigo] = {
+            'label': tipo_label,
+            'quantidade': sum((abs(mov.quantidade) for mov in itens), Decimal('0.00')),
+            'valor': sum((mov.valor_movimentacao for mov in itens), Decimal('0.00')),
+            'qtd': len(itens),
+        }
+
+    valor_total_movimentado = sum(
+        (mov.valor_movimentacao for mov in movimentacoes_lista),
+        Decimal('0.00'),
+    )
+    materiais_movimentados = len({mov.material_id for mov in movimentacoes_lista})
+
+    return {
+        'mes_ref': mes_ref,
+        'inicio_mes': inicio_mes,
+        'fim_mes': fim_mes,
+        'material_sel': material_id,
+        'tipo_sel': tipo,
+        'estoque_baixo_sel': estoque_baixo,
+        'materiais': materiais,
+        'tipo_choices': MovimentacaoMaterial.TIPO_CHOICES,
+        'movimentacoes': movimentacoes_lista,
+        'valor_total_estoque': valor_total_estoque,
+        'valor_total_movimentado': valor_total_movimentado,
+        'materiais_movimentados': materiais_movimentados,
+        'materiais_baixo_qtd': materiais_baixo_qtd,
+        'resumo_tipos': resumo_tipos,
+    }
+
+
+@exigir_perfil(PERFIL_GERENTE, PERFIL_PRODUCAO)
+def relatorio_estoque(request):
+    context = _relatorio_estoque_context(request.GET)
+    context['page'] = Paginator(context['movimentacoes'], 30).get_page(request.GET.get('page'))
+    return render(request, 'vendas/relatorio_estoque.html', context)
+
+
+@exigir_perfil(PERFIL_GERENTE, PERFIL_PRODUCAO)
+def relatorio_estoque_pdf(request):
+    from .estoque_pdf import gerar_relatorio_estoque_pdf
+
+    pdf = gerar_relatorio_estoque_pdf(_relatorio_estoque_context(request.GET))
+    response = HttpResponse(pdf, content_type='application/pdf')
+    response['Content-Disposition'] = 'inline; filename="relatorio_estoque.pdf"'
+    return response
+
+
 @login_required
 def ordem_lista(request):
     q = request.GET.get('q', '')
@@ -932,8 +1029,8 @@ def producao_kanban(request):
     hoje = timezone.localdate()
     colunas = [
         ('APROVADO', 'Aprovado'),
-        ('PRODUCAO', 'Em produção'),
         ('AGUARDANDO_MATERIAL', 'Aguardando material'),
+        ('PRODUCAO', 'Em produção'),
         ('FINALIZADO', 'Finalizado'),
     ]
     colunas_data = []
@@ -1200,6 +1297,7 @@ def _baixar_materiais_ordem(ordem, usuario=None):
                 ordem=ordem_bloqueada,
                 tipo='BAIXA_OS',
                 quantidade=item.quantidade,
+                valor_unitario=item.valor_unitario,
                 estoque_anterior=estoque_anterior,
                 estoque_posterior=material.estoque_atual,
                 observacao=f'Baixa automática da OS #{ordem_bloqueada.numero}',
@@ -1416,10 +1514,14 @@ def ordem_editar(request, pk):
 def ordem_detalhe(request, pk):
     ordem = get_object_or_404(OrdemServico.objects.select_related('cliente', 'servico', 'usuario'), pk=pk)
     pagamentos = ordem.pagamentos.all()
+    faturamentos = ordem.faturamentos.select_related('usuario_gerou', 'usuario_emitou_nf').order_by('-data_geracao')
+    faturamento_ativo = faturamentos.exclude(status='CANCELADA').first()
     atividades = ordem.atividades.select_related('usuario', 'pagamento')[:20]
     return render(request, 'vendas/ordem_detalhe.html', {
         'ordem': ordem,
         'pagamentos': pagamentos,
+        'faturamentos': faturamentos,
+        'faturamento_ativo': faturamento_ativo,
         'atividades': atividades,
     })
 
@@ -1538,13 +1640,170 @@ def ordem_entrega_pdf(request, pk):
 
 
 @exigir_perfil(PERFIL_GERENTE, PERFIL_FINANCEIRO)
-def pagamento_novo(request, ordem_pk=None):
+def faturamento_lista(request):
+    faturamentos = OrdemFaturamento.objects.select_related('ordem', 'ordem__cliente', 'usuario_gerou').order_by('-data_geracao')
+    ordens_prontas = OrdemServico.objects.filter(
+        status__in=['FINALIZADO', 'ENTREGUE']
+    ).exclude(
+        faturamentos__status__in=['PENDENTE_NF', 'NF_EMITIDA']
+    ).select_related('cliente', 'servico').order_by('-data_abertura')[:20]
+    status = request.GET.get('status') or ''
+    cliente_id = request.GET.get('cliente') or ''
+    mes = request.GET.get('mes') or ''
+    if status:
+        faturamentos = faturamentos.filter(status=status)
+    if cliente_id:
+        faturamentos = faturamentos.filter(ordem__cliente_id=cliente_id)
+    if mes and re.match(r'^\d{4}-\d{2}$', mes):
+        ano, mes_numero = mes.split('-')
+        faturamentos = faturamentos.filter(data_geracao__year=int(ano), data_geracao__month=int(mes_numero))
+    page = Paginator(faturamentos, 30).get_page(request.GET.get('page'))
+    return render(request, 'vendas/faturamento_lista.html', {
+        'page': page,
+        'ordens_prontas': ordens_prontas,
+        'status_choices': OrdemFaturamento.STATUS_CHOICES,
+        'clientes': Cliente.objects.filter(ordens__faturamentos__isnull=False).distinct().order_by('nome'),
+        'filtros': request.GET,
+    })
+
+
+@exigir_perfil(PERFIL_GERENTE, PERFIL_FINANCEIRO)
+def faturamento_gerar(request, ordem_pk):
+    ordem = get_object_or_404(OrdemServico.objects.select_related('cliente', 'servico'), pk=ordem_pk)
+    if ordem.status not in ['FINALIZADO', 'ENTREGUE']:
+        messages.warning(request, f'A OS #{ordem.numero} precisa estar finalizada ou entregue para gerar ordem de faturamento.')
+        return redirect('ordem_detalhe', pk=ordem.pk)
+    if ordem.faturamentos.exclude(status='CANCELADA').exists():
+        messages.warning(request, f'A OS #{ordem.numero} já possui ordem de faturamento ativa.')
+        return redirect('ordem_detalhe', pk=ordem.pk)
+    faturamento = OrdemFaturamento.objects.create(
+        ordem=ordem,
+        valor=ordem.valor_total,
+        forma_pagamento=ordem.forma_pagamento_orcamento,
+        parcelas=ordem.parcelas_orcamento,
+        observacao_fiscal=request.POST.get('observacao_fiscal', '') if request.method == 'POST' else '',
+        usuario_gerou=request.user,
+    )
+    registrar_atividade(
+        ordem,
+        request.user,
+        'FATURAMENTO_GERADO',
+        f'Ordem de faturamento #{faturamento.numero} gerada no valor de R$ {faturamento.valor}.',
+    )
+    messages.success(request, f'Ordem de faturamento #{faturamento.numero} gerada com sucesso.')
+    return redirect('faturamento_editar', pk=faturamento.pk)
+
+
+@exigir_perfil(PERFIL_GERENTE, PERFIL_FINANCEIRO)
+def faturamento_editar(request, pk):
+    faturamento = get_object_or_404(
+        OrdemFaturamento.objects.select_related('ordem', 'ordem__cliente', 'ordem__servico'),
+        pk=pk,
+    )
+    status_anterior = faturamento.status
+    nf_anterior = faturamento.numero_nota_fiscal
+    if request.method == 'POST':
+        faturamento.status = request.POST.get('status', 'PENDENTE_NF')
+        faturamento.valor = _decimal_post(request, 'valor')
+        faturamento.forma_pagamento = request.POST.get('forma_pagamento', 'A_VISTA')
+        faturamento.parcelas = int(request.POST.get('parcelas') or 1)
+        faturamento.observacao_fiscal = request.POST.get('observacao_fiscal', '')
+        faturamento.numero_nota_fiscal = request.POST.get('numero_nota_fiscal', '')
+        faturamento.data_emissao_nota = request.POST.get('data_emissao_nota') or None
+        if request.FILES.get('arquivo_nota_fiscal'):
+            faturamento.arquivo_nota_fiscal = request.FILES['arquivo_nota_fiscal']
+        if faturamento.status == 'NF_EMITIDA':
+            faturamento.usuario_emitou_nf = request.user
+        faturamento.save()
+
+        if faturamento.status == 'NF_EMITIDA' and (status_anterior != 'NF_EMITIDA' or nf_anterior != faturamento.numero_nota_fiscal):
+            registrar_atividade(
+                faturamento.ordem,
+                request.user,
+                'NF_INFORMADA',
+                f'NF {faturamento.numero_nota_fiscal or "-"} informada na ordem de faturamento #{faturamento.numero}.',
+            )
+        elif faturamento.status == 'CANCELADA' and status_anterior != 'CANCELADA':
+            registrar_atividade(
+                faturamento.ordem,
+                request.user,
+                'FATURAMENTO_CANCELADO',
+                f'Ordem de faturamento #{faturamento.numero} cancelada.',
+            )
+        else:
+            registrar_atividade(
+                faturamento.ordem,
+                request.user,
+                'FATURAMENTO_EDITADO',
+                f'Ordem de faturamento #{faturamento.numero} atualizada.',
+            )
+        messages.success(request, f'Ordem de faturamento #{faturamento.numero} atualizada com sucesso.')
+        return redirect('ordem_detalhe', pk=faturamento.ordem.pk)
+    return render(request, 'vendas/faturamento_form.html', {
+        'faturamento': faturamento,
+        'status_choices': OrdemFaturamento.STATUS_CHOICES,
+        'forma_choices': OrdemServico.FORMA_ORCAMENTO_CHOICES,
+        'parcelas_opcoes': range(1, 4),
+    })
+
+
+@exigir_perfil(PERFIL_GERENTE, PERFIL_FINANCEIRO)
+def faturamento_pdf(request, pk):
+    from .faturamento_pdf import gerar_ordem_faturamento_pdf
+
+    faturamento = get_object_or_404(
+        OrdemFaturamento.objects.select_related('ordem', 'ordem__cliente', 'ordem__servico', 'usuario_gerou'),
+        pk=pk,
+    )
+    pdf = gerar_ordem_faturamento_pdf(faturamento)
+    response = HttpResponse(pdf, content_type='application/pdf')
+    response['Content-Disposition'] = f'inline; filename="ordem_faturamento_{faturamento.numero}.pdf"'
+    return response
+
+
+@exigir_perfil(PERFIL_GERENTE, PERFIL_FINANCEIRO)
+def pagamento_novo(request, ordem_pk=None, faturamento_pk=None):
     status_prontos_pagamento = ['FINALIZADO', 'ENTREGUE']
+    faturamento_origem = None
+    pagamento_inicial = {}
+    titulo = 'Novo Pagamento'
+    redirect_pagamento = None
+
+    if not faturamento_pk:
+        messages.info(request, 'Para gerar pagamento, selecione uma ordem de faturamento.')
+        return redirect('faturamento_lista')
+
+    if faturamento_pk:
+        faturamento_origem = get_object_or_404(
+            OrdemFaturamento.objects.select_related('ordem', 'ordem__cliente'),
+            pk=faturamento_pk,
+        )
+        ordem_pk = faturamento_origem.ordem_id
+        titulo = f'Gerar Pagamento da OF #{faturamento_origem.numero}'
+        redirect_pagamento = 'pagamento_faturamento_novo'
+        pagamento_inicial = {
+            'valor': faturamento_origem.valor,
+            'forma_pagamento': faturamento_origem.forma_pagamento if faturamento_origem.forma_pagamento != 'A_VISTA' else 'PIX',
+            'parcelas': faturamento_origem.parcelas,
+            'nota_fiscal_emitida': faturamento_origem.status == 'NF_EMITIDA',
+            'numero_nota_fiscal': faturamento_origem.numero_nota_fiscal,
+            'data_emissao_nota': faturamento_origem.data_emissao_nota,
+            'observacoes': f'Pagamento gerado a partir da OF #{faturamento_origem.numero}.',
+        }
+        if pagamento_inicial['forma_pagamento'] not in dict(Pagamento.FORMA_CHOICES):
+            pagamento_inicial['forma_pagamento'] = 'PIX'
+
     ordens = [
         ordem for ordem in OrdemServico.objects.filter(status__in=status_prontos_pagamento).select_related('cliente').order_by('-data_abertura')
         if not ordem.pagamento_quitado and not ordem.pagamentos.filter(status='PENDENTE').exists()
     ]
     ordem_inicial = get_object_or_404(OrdemServico, pk=ordem_pk) if ordem_pk else None
+    if faturamento_origem:
+        ordens = [ordem_inicial] if ordem_inicial else []
+        if faturamento_origem.status == 'CANCELADA':
+            messages.warning(request, f'A OF #{faturamento_origem.numero} está cancelada e não pode gerar pagamento.')
+            return redirect('faturamento_lista')
+
     if ordem_inicial and ordem_inicial.status not in status_prontos_pagamento:
         messages.warning(request, f'A OS #{ordem_inicial.numero} precisa estar finalizada ou entregue para gerar pagamento.')
         return redirect('ordem_detalhe', pk=ordem_inicial.pk)
@@ -1576,9 +1835,13 @@ def pagamento_novo(request, ordem_pk=None):
         valor = _decimal_post(request, 'valor')
         if valor <= Decimal('0.00'):
             messages.error(request, 'Informe um valor de pagamento maior que zero.')
+            if redirect_pagamento:
+                return redirect(redirect_pagamento, faturamento_pk=faturamento_origem.pk)
             return redirect('pagamento_ordem_novo', ordem_pk=ordem.pk)
         if valor > ordem.saldo_pendente:
             messages.error(request, f'O valor informado excede o saldo pendente da OS #{ordem.numero}.')
+            if redirect_pagamento:
+                return redirect(redirect_pagamento, faturamento_pk=faturamento_origem.pk)
             return redirect('pagamento_ordem_novo', ordem_pk=ordem.pk)
 
         pagamento = Pagamento(
@@ -1611,9 +1874,11 @@ def pagamento_novo(request, ordem_pk=None):
         messages.success(request, f'Pagamento de R$ {pagamento.valor} registrado na OS #{ordem.numero}.')
         return redirect('ordem_detalhe', pk=ordem.pk)
     return render(request, 'vendas/pagamento_form.html', {
-        'titulo': 'Novo Pagamento',
+        'titulo': titulo,
         'ordens': ordens,
         'ordem_inicial': ordem_inicial,
+        'faturamento_origem': faturamento_origem,
+        'pagamento_inicial': pagamento_inicial,
         'hoje': timezone.localdate(),
         'status_choices': Pagamento.STATUS_CHOICES,
         'forma_choices': Pagamento.FORMA_CHOICES,
@@ -1739,9 +2004,9 @@ def financeiro_receber(request):
     atrasados = pagamentos.filter(data_vencimento__lt=hoje)
     vencem_hoje = pagamentos.filter(data_vencimento=hoje)
     proximos = pagamentos.filter(data_vencimento__gt=hoje)
-    ordens_com_saldo = [
-        ordem for ordem in OrdemServico.objects.filter(status__in=['FINALIZADO', 'ENTREGUE']).select_related('cliente').order_by('prazo_entrega', '-data_abertura')
-        if ordem.saldo_pendente > Decimal('0.00') and not ordem.pagamento_pendente_registrado
+    faturamentos_a_receber = [
+        fat for fat in OrdemFaturamento.objects.exclude(status='CANCELADA').select_related('ordem', 'ordem__cliente').order_by('-data_geracao')
+        if fat.ordem.saldo_pendente > Decimal('0.00') and not fat.ordem.pagamento_pendente_registrado
     ]
     return render(request, 'vendas/financeiro_receber.html', {
         'hoje': hoje,
@@ -1749,7 +2014,7 @@ def financeiro_receber(request):
         'atrasados': atrasados,
         'vencem_hoje': vencem_hoje,
         'proximos': proximos,
-        'ordens_com_saldo': ordens_com_saldo,
+        'faturamentos_a_receber': faturamentos_a_receber,
         'total_pendente': pagamentos.aggregate(total=Sum('valor'))['total'] or Decimal('0.00'),
         'total_atrasado': atrasados.aggregate(total=Sum('valor'))['total'] or Decimal('0.00'),
     })
@@ -1777,10 +2042,9 @@ def pagamento_recibo_pdf(request, pk):
     return response
 
 
-@exigir_perfil(PERFIL_GERENTE, PERFIL_FINANCEIRO)
-def relatorio_tornearia(request):
+def _periodo_mes(params):
     hoje = timezone.localdate()
-    mes_ref = request.GET.get('mes') or hoje.strftime('%Y-%m')
+    mes_ref = params.get('mes') or hoje.strftime('%Y-%m')
     if not re.match(r'^\d{4}-\d{2}$', mes_ref):
         mes_ref = hoje.strftime('%Y-%m')
     ano, mes_numero = [int(parte) for parte in mes_ref.split('-')]
@@ -1789,6 +2053,73 @@ def relatorio_tornearia(request):
         fim_mes = date(ano + 1, 1, 1) - timedelta(days=1)
     else:
         fim_mes = date(ano, mes_numero + 1, 1) - timedelta(days=1)
+    return hoje, mes_ref, inicio_mes, fim_mes
+
+
+def _indicadores_cadastros(inicio_mes, fim_mes):
+    ordens_ids = OrdemServico.objects.filter(
+        data_abertura__date__gte=inicio_mes,
+        data_abertura__date__lte=fim_mes,
+    ).exclude(status='CANCELADO').values_list('id', flat=True)
+
+    pecas_map = {}
+    for item in OrdemServicoItem.objects.filter(ordem_id__in=ordens_ids).select_related('servico'):
+        dados = pecas_map.setdefault(item.servico_id, {
+            'codigo': item.servico.codigo,
+            'nome': item.servico.nome,
+            'quantidade': Decimal('0.00'),
+            'total': Decimal('0.00'),
+            'ordens_ids': set(),
+        })
+        dados['quantidade'] += item.quantidade
+        dados['total'] += item.subtotal
+        dados['ordens_ids'].add(item.ordem_id)
+    pecas_mais_vendidas = sorted(
+        [{**dados, 'ordens': len(dados['ordens_ids'])} for dados in pecas_map.values()],
+        key=lambda item: (item['quantidade'], item['total']),
+        reverse=True,
+    )[:15]
+
+    materiais_map = {}
+    for item in OrdemServicoMaterial.objects.filter(ordem_id__in=ordens_ids).select_related('material'):
+        dados = materiais_map.setdefault(item.material_id, {
+            'codigo': item.material.codigo,
+            'nome': item.material.nome,
+            'unidade': item.material.get_unidade_display(),
+            'estoque_atual': item.material.estoque_atual,
+            'estoque_minimo': item.material.estoque_minimo,
+            'estoque_baixo': item.material.estoque_baixo,
+            'quantidade': Decimal('0.00'),
+            'total': Decimal('0.00'),
+            'ordens_ids': set(),
+        })
+        dados['quantidade'] += item.quantidade
+        dados['total'] += item.subtotal
+        dados['ordens_ids'].add(item.ordem_id)
+    materiais_mais_consumidos = sorted(
+        [{**dados, 'ordens': len(dados['ordens_ids'])} for dados in materiais_map.values()],
+        key=lambda item: (item['quantidade'], item['total']),
+        reverse=True,
+    )[:15]
+    return pecas_mais_vendidas, materiais_mais_consumidos
+
+
+@exigir_perfil(PERFIL_GERENTE, PERFIL_PRODUCAO)
+def indicadores_cadastros(request):
+    hoje, mes_ref, inicio_mes, fim_mes = _periodo_mes(request.GET)
+    pecas_mais_vendidas, materiais_mais_consumidos = _indicadores_cadastros(inicio_mes, fim_mes)
+    return render(request, 'vendas/indicadores_cadastros.html', {
+        'mes_ref': mes_ref,
+        'inicio_mes': inicio_mes,
+        'fim_mes': fim_mes,
+        'pecas_mais_vendidas': pecas_mais_vendidas,
+        'materiais_mais_consumidos': materiais_mais_consumidos,
+    })
+
+
+@exigir_perfil(PERFIL_GERENTE, PERFIL_FINANCEIRO)
+def relatorio_tornearia(request):
+    hoje, mes_ref, inicio_mes, fim_mes = _periodo_mes(request.GET)
 
     totais = OrdemServico.objects.exclude(status='CANCELADO').aggregate(
         faturamento=Sum('valor_total'),
@@ -1843,47 +2174,6 @@ def relatorio_tornearia(request):
             'total': total_cliente,
         })
     clientes_financeiro = sorted(clientes_financeiro, key=lambda item: item['total'], reverse=True)
-    ordens_recebidas_ids = recebidos_mes.values_list('ordem_id', flat=True).distinct()
-    pecas_map = {}
-    for item in OrdemServicoItem.objects.filter(ordem_id__in=ordens_recebidas_ids).select_related('servico'):
-        dados = pecas_map.setdefault(item.servico_id, {
-            'codigo': item.servico.codigo,
-            'nome': item.servico.nome,
-            'quantidade': Decimal('0.00'),
-            'total': Decimal('0.00'),
-            'ordens_ids': set(),
-        })
-        dados['quantidade'] += item.quantidade
-        dados['total'] += item.subtotal
-        dados['ordens_ids'].add(item.ordem_id)
-    pecas_mais_vendidas = sorted(
-        [{**dados, 'ordens': len(dados['ordens_ids'])} for dados in pecas_map.values()],
-        key=lambda item: (item['quantidade'], item['total']),
-        reverse=True,
-    )[:15]
-
-    materiais_map = {}
-    for item in OrdemServicoMaterial.objects.filter(ordem_id__in=ordens_recebidas_ids).select_related('material'):
-        dados = materiais_map.setdefault(item.material_id, {
-            'codigo': item.material.codigo,
-            'nome': item.material.nome,
-            'unidade': item.material.get_unidade_display(),
-            'estoque_atual': item.material.estoque_atual,
-            'estoque_minimo': item.material.estoque_minimo,
-            'estoque_baixo': item.material.estoque_baixo,
-            'quantidade': Decimal('0.00'),
-            'total': Decimal('0.00'),
-            'ordens_ids': set(),
-        })
-        dados['quantidade'] += item.quantidade
-        dados['total'] += item.subtotal
-        dados['ordens_ids'].add(item.ordem_id)
-    materiais_mais_consumidos = sorted(
-        [{**dados, 'ordens': len(dados['ordens_ids'])} for dados in materiais_map.values()],
-        key=lambda item: (item['quantidade'], item['total']),
-        reverse=True,
-    )[:15]
-
     status_resumo = OrdemServico.objects.values('status').annotate(qtd=Count('id'), total=Sum('valor_total')).order_by('status')
     clientes_ranking = Cliente.objects.annotate(
         qtd_ordens=Count('ordens'),
@@ -1905,8 +2195,6 @@ def relatorio_tornearia(request):
         'pagamentos_mes': pagamentos_mes.order_by('-data_pagamento', '-id')[:20],
         'formas_pagamento': formas_pagamento,
         'clientes_financeiro': clientes_financeiro[:20],
-        'pecas_mais_vendidas': pecas_mais_vendidas,
-        'materiais_mais_consumidos': materiais_mais_consumidos,
         'status_resumo': status_resumo,
         'clientes_ranking': clientes_ranking,
         'servicos_ranking': servicos_ranking,
@@ -1927,20 +2215,68 @@ def _csv_response(nome_arquivo, cabecalho, linhas):
 
 @exigir_perfil(PERFIL_GERENTE)
 def backup_sistema(request):
-    return render(request, 'vendas/backup_sistema.html')
+    from django.conf import settings
+
+    engine = settings.DATABASES['default']['ENGINE']
+    banco_tipo = 'PostgreSQL' if 'postgresql' in engine else 'SQLite'
+    return render(request, 'vendas/backup_sistema.html', {'banco_tipo': banco_tipo})
 
 
 @exigir_perfil(PERFIL_GERENTE)
 def backup_banco(request):
     from django.conf import settings
 
-    db_path = settings.DATABASES['default']['NAME']
+    db_config = settings.DATABASES['default']
+    engine = db_config['ENGINE']
+    agora = timezone.localtime().strftime('%Y%m%d_%H%M%S')
+
+    if 'postgresql' in engine:
+        pg_dump = shutil.which('pg_dump')
+        if not pg_dump:
+            messages.error(request, 'pg_dump não encontrado no servidor. Instale o cliente PostgreSQL para gerar backup.')
+            return redirect('backup_sistema')
+
+        env = os.environ.copy()
+        if db_config.get('PASSWORD'):
+            env['PGPASSWORD'] = str(db_config.get('PASSWORD'))
+
+        comando = [
+            pg_dump,
+            '--host', str(db_config.get('HOST') or 'localhost'),
+            '--port', str(db_config.get('PORT') or '5432'),
+            '--username', str(db_config.get('USER') or ''),
+            '--dbname', str(db_config.get('NAME') or ''),
+            '--format', 'plain',
+            '--no-owner',
+            '--no-privileges',
+        ]
+        try:
+            resultado = subprocess.run(
+                comando,
+                check=True,
+                capture_output=True,
+                env=env,
+                timeout=120,
+            )
+        except subprocess.CalledProcessError as exc:
+            erro = (exc.stderr or b'').decode('utf-8', errors='ignore')[:250]
+            messages.error(request, f'Não foi possível gerar backup PostgreSQL. {erro}')
+            return redirect('backup_sistema')
+        except subprocess.TimeoutExpired:
+            messages.error(request, 'Tempo esgotado ao gerar backup PostgreSQL.')
+            return redirect('backup_sistema')
+
+        response = HttpResponse(resultado.stdout, content_type='application/sql')
+        response['Content-Disposition'] = f'attachment; filename="backup_tornearia_{agora}.sql"'
+        return response
+
+    db_path = db_config['NAME']
     if not os.path.exists(db_path):
         messages.error(request, 'Banco de dados não encontrado para backup.')
         return redirect('backup_sistema')
     with open(db_path, 'rb') as arquivo:
         response = HttpResponse(arquivo.read(), content_type='application/octet-stream')
-    response['Content-Disposition'] = 'attachment; filename="backup_gerenciamento_tornearia.sqlite3"'
+    response['Content-Disposition'] = f'attachment; filename="backup_tornearia_{agora}.sqlite3"'
     return response
 
 

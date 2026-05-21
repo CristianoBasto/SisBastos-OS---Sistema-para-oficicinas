@@ -1,0 +1,98 @@
+{% extends 'vendas/base.html' %}
+{% block title %}Ordens de Faturamento{% endblock %}
+{% block page_title %}<i class="bi bi-file-earmark-text me-2"></i>Ordens de Faturamento{% endblock %}
+{% block content %}
+{% if ordens_prontas %}
+<div class="card mb-3">
+  <div class="card-header bg-white d-flex justify-content-between align-items-center">
+    <strong>OS prontas para faturamento</strong>
+    <span class="text-muted small">Finalizadas ou entregues, sem ordem de faturamento ativa</span>
+  </div>
+  <div class="card-body p-0">
+    <table class="table table-hover mb-0 align-middle">
+      <thead><tr><th>OS</th><th>Cliente</th><th>Serviço principal</th><th>Status</th><th class="text-end">Valor</th><th></th></tr></thead>
+      <tbody>
+        {% for ordem in ordens_prontas %}
+        <tr>
+          <td><a href="{% url 'ordem_detalhe' ordem.pk %}">#{{ ordem.numero }}</a></td>
+          <td>{{ ordem.cliente.nome|truncatechars:34 }}</td>
+          <td>{{ ordem.titulo|truncatechars:42 }}</td>
+          <td><span class="badge badge-status-{{ ordem.status }}">{{ ordem.get_status_display }}</span></td>
+          <td class="text-end">R$ {{ ordem.valor_total|floatformat:2 }}</td>
+          <td class="text-end">
+            <a class="btn btn-sm btn-warning" href="{% url 'faturamento_gerar' ordem.pk %}">
+              <i class="bi bi-file-earmark-plus"></i> Gerar OF
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+<div class="card">
+  <div class="card-header bg-white">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold">Cliente</label>
+        <select class="form-select" name="cliente">
+          <option value="">Todos</option>
+          {% for cliente in clientes %}
+          <option value="{{ cliente.pk }}" {% if filtros.cliente == cliente.pk|stringformat:"s" %}selected{% endif %}>#{{ cliente.codigo }} - {{ cliente.nome }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold">Status</label>
+        <select class="form-select" name="status">
+          <option value="">Todos</option>
+          {% for v,l in status_choices %}<option value="{{ v }}" {% if filtros.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold">Mês</label>
+        <input class="form-control" type="month" name="mes" value="{{ filtros.mes }}">
+      </div>
+      <div class="col-md-2"><button class="btn btn-outline-secondary" type="submit"><i class="bi bi-funnel"></i> Filtrar</button></div>
+    </form>
+  </div>
+  <div class="card-body p-0">
+    <table class="table table-hover mb-0 align-middle">
+      <thead><tr><th>Ordem</th><th>OS</th><th>Cliente</th><th>Status</th><th>NF</th><th>Pagamento</th><th>Gerada em</th><th class="text-end">Valor</th><th></th></tr></thead>
+      <tbody>
+        {% for fat in page %}
+        <tr>
+          <td class="fw-semibold">#{{ fat.numero }}</td>
+          <td><a href="{% url 'ordem_detalhe' fat.ordem.pk %}">#{{ fat.ordem.numero }}</a></td>
+          <td>{{ fat.ordem.cliente.nome|truncatechars:34 }}</td>
+          <td><span class="badge badge-status-{{ fat.status }}">{{ fat.get_status_display }}</span></td>
+          <td>{{ fat.numero_nota_fiscal|default:"-" }}</td>
+          <td>
+            {% if fat.ordem.pagamento_quitado %}
+              <span class="badge bg-success">Quitado</span>
+            {% elif fat.ordem.pagamento_pendente_registrado %}
+              <span class="badge bg-warning text-dark">Pendente</span>
+            {% elif fat.status != 'CANCELADA' %}
+              <a class="btn btn-sm btn-success" href="{% url 'pagamento_faturamento_novo' fat.pk %}">
+                <i class="bi bi-cash"></i> Gerar
+              </a>
+            {% else %}
+              -
+            {% endif %}
+          </td>
+          <td>{{ fat.data_geracao|date:"d/m/Y H:i" }}</td>
+          <td class="text-end">R$ {{ fat.valor|floatformat:2 }}</td>
+          <td class="text-end">
+            <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{% url 'faturamento_pdf' fat.pk %}"><i class="bi bi-filetype-pdf"></i></a>
+            <a class="btn btn-sm btn-outline-primary" href="{% url 'faturamento_editar' fat.pk %}"><i class="bi bi-pencil"></i></a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="9" class="text-center text-muted py-4">Nenhuma ordem de faturamento encontrada</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

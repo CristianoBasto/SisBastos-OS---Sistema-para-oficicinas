@@ -406,6 +406,7 @@ class MovimentacaoMaterial(models.Model):
     )
     tipo = models.CharField(max_length=20, choices=TIPO_CHOICES, verbose_name='Tipo')
     quantidade = models.DecimalField(max_digits=12, decimal_places=2, verbose_name='Quantidade')
+    valor_unitario = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name='Valor Unitário')
     estoque_anterior = models.DecimalField(max_digits=12, decimal_places=2, verbose_name='Estoque Anterior')
     estoque_posterior = models.DecimalField(max_digits=12, decimal_places=2, verbose_name='Estoque Posterior')
     observacao = models.TextField(blank=True, verbose_name='Observação')
@@ -422,6 +423,11 @@ class MovimentacaoMaterial(models.Model):
 
     def __str__(self):
         return f'{self.get_tipo_display()} - {self.material.nome} ({self.quantidade})'
+
+    @property
+    def valor_movimentacao(self):
+        valor = self.valor_unitario or self.material.valor_unitario
+        return abs(self.quantidade) * valor
 
 
 class OrdemServico(models.Model):
@@ -711,6 +717,77 @@ class Pagamento(models.Model):
         super().save(*args, **kwargs)
 
 
+class OrdemFaturamento(models.Model):
+    STATUS_CHOICES = [
+        ('PENDENTE_NF', 'Pendente de NF'),
+        ('NF_EMITIDA', 'NF emitida'),
+        ('CANCELADA', 'Cancelada'),
+    ]
+
+    numero = models.CharField(max_length=20, unique=True, verbose_name='Número')
+    ordem = models.ForeignKey(
+        OrdemServico, on_delete=models.CASCADE,
+        related_name='faturamentos', verbose_name='Ordem de Serviço'
+    )
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='PENDENTE_NF', verbose_name='Status')
+    valor = models.DecimalField(max_digits=12, decimal_places=2, verbose_name='Valor')
+    forma_pagamento = models.CharField(
+        max_length=20,
+        choices=OrdemServico.FORMA_ORCAMENTO_CHOICES,
+        default='A_VISTA',
+        verbose_name='Forma de Pagamento',
+    )
+    parcelas = models.PositiveSmallIntegerField(default=1, verbose_name='Parcelas')
+    observacao_fiscal = models.TextField(blank=True, verbose_name='Observação Fiscal')
+    numero_nota_fiscal = models.CharField(max_length=50, blank=True, verbose_name='Número da NF')
+    data_emissao_nota = models.DateField(null=True, blank=True, verbose_name='Data de Emissão da NF')
+    arquivo_nota_fiscal = models.FileField(upload_to='faturamento/notas/', blank=True, null=True, verbose_name='Arquivo da NF')
+    usuario_gerou = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='ordens_faturamento_geradas', verbose_name='Usuário que Gerou'
+    )
+    usuario_emitou_nf = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='ordens_faturamento_emitidas', verbose_name='Usuário que Informou NF'
+    )
+    data_geracao = models.DateTimeField(auto_now_add=True, verbose_name='Data de Geração')
+    atualizado_em = models.DateTimeField(auto_now=True, verbose_name='Atualizado em')
+
+    class Meta:
+        verbose_name = 'Ordem de Faturamento'
+        verbose_name_plural = 'Ordens de Faturamento'
+        ordering = ['-data_geracao']
+
+    def __str__(self):
+        return f'OF #{self.numero} - OS #{self.ordem.numero}'
+
+    @classmethod
+    def gerar_numero(cls):
+        import datetime
+        hoje = datetime.date.today()
+        prefixo = f'OF{hoje.strftime("%Y%m")}'
+        ultima = cls.objects.filter(numero__startswith=prefixo).order_by('-numero').first()
+        seq = int(ultima.numero[-4:]) + 1 if ultima else 1
+        return f'{prefixo}{seq:04d}'
+
+    @property
+    def ativa(self):
+        return self.status != 'CANCELADA'
+
+    @property
+    def nf_emitida(self):
+        return self.status == 'NF_EMITIDA'
+
+    def save(self, *args, **kwargs):
+        if not self.numero:
+            self.numero = self.gerar_numero()
+        if self.forma_pagamento not in ['CARTAO', 'BOLETO']:
+            self.parcelas = 1
+        else:
+            self.parcelas = max(1, min(self.parcelas or 1, 3))
+        super().save(*args, **kwargs)
+
+
 class RegistroAtividade(models.Model):
     ACAO_CHOICES = [
         ('OS_CRIADA', 'OS criada'),
@@ -719,6 +796,10 @@ class RegistroAtividade(models.Model):
         ('PAGAMENTO_EDITADO', 'Pagamento editado'),
         ('PAGAMENTO_EXCLUIDO', 'Pagamento excluído'),
         ('ENTREGA_REGISTRADA', 'Entrega registrada'),
+        ('FATURAMENTO_GERADO', 'Ordem de faturamento gerada'),
+        ('FATURAMENTO_EDITADO', 'Ordem de faturamento editada'),
+        ('FATURAMENTO_CANCELADO', 'Ordem de faturamento cancelada'),
+        ('NF_INFORMADA', 'Nota fiscal informada'),
     ]
 
     ordem = models.ForeignKey(

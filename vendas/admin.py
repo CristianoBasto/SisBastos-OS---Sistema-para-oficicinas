@@ -3,7 +3,7 @@ from .models import (
     Comprador, Categoria, Produto, EntradaEstoque,
     Venda, ItemVenda, FormaPagamento,
     Cliente, ServicoPeca, Material, MovimentacaoMaterial,
-    OrdemServico, OrdemServicoItem, OrdemServicoMaterial, Pagamento, RegistroAtividade
+    OrdemServico, OrdemServicoItem, OrdemServicoMaterial, Pagamento, OrdemFaturamento, RegistroAtividade
 )
 
 
@@ -83,7 +83,7 @@ class MaterialAdmin(admin.ModelAdmin):
 
 @admin.register(MovimentacaoMaterial)
 class MovimentacaoMaterialAdmin(admin.ModelAdmin):
-    list_display = ['material', 'tipo', 'quantidade', 'estoque_anterior', 'estoque_posterior', 'ordem', 'usuario', 'data']
+    list_display = ['material', 'tipo', 'quantidade', 'valor_unitario', 'estoque_anterior', 'estoque_posterior', 'ordem', 'usuario', 'data']
     list_filter = ['tipo', 'data']
     search_fields = ['material__nome', 'material__codigo', 'ordem__numero', 'observacao']
     readonly_fields = ['data']
@@ -92,6 +92,12 @@ class MovimentacaoMaterialAdmin(admin.ModelAdmin):
 class PagamentoInline(admin.TabularInline):
     model = Pagamento
     extra = 0
+
+
+class OrdemFaturamentoInline(admin.TabularInline):
+    model = OrdemFaturamento
+    extra = 0
+    readonly_fields = ['numero', 'data_geracao', 'atualizado_em']
 
 
 class RegistroAtividadeInline(admin.TabularInline):
@@ -117,7 +123,7 @@ class OrdemServicoAdmin(admin.ModelAdmin):
     list_filter = ['status', 'prioridade', 'prazo_entrega', 'materiais_baixados', 'checklist_pronto_entrega']
     search_fields = ['numero', 'cliente__nome', 'titulo', 'servico__nome']
     readonly_fields = ['valor_total', 'data_abertura']
-    inlines = [OrdemServicoItemInline, OrdemServicoMaterialInline, PagamentoInline, RegistroAtividadeInline]
+    inlines = [OrdemServicoItemInline, OrdemServicoMaterialInline, OrdemFaturamentoInline, PagamentoInline, RegistroAtividadeInline]
 
 
 @admin.register(OrdemServicoItem)
@@ -137,6 +143,14 @@ class PagamentoAdmin(admin.ModelAdmin):
     list_display = ['ordem', 'data_pagamento', 'data_vencimento', 'forma_pagamento', 'parcelas', 'valor', 'status', 'nota_fiscal_emitida']
     list_filter = ['status', 'forma_pagamento', 'data_pagamento', 'data_vencimento', 'nota_fiscal_emitida']
     search_fields = ['ordem__numero', 'ordem__cliente__nome']
+
+
+@admin.register(OrdemFaturamento)
+class OrdemFaturamentoAdmin(admin.ModelAdmin):
+    list_display = ['numero', 'ordem', 'status', 'valor', 'forma_pagamento', 'parcelas', 'numero_nota_fiscal', 'data_geracao']
+    list_filter = ['status', 'forma_pagamento', 'data_geracao', 'data_emissao_nota']
+    search_fields = ['numero', 'ordem__numero', 'ordem__cliente__nome', 'numero_nota_fiscal']
+    readonly_fields = ['numero', 'data_geracao', 'atualizado_em']
 
 
 @admin.register(RegistroAtividade)

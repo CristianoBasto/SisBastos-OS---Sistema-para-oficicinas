@@ -5,13 +5,13 @@
 <div class="row g-3 mb-3">
   <div class="col-md-4"><div class="stat-card"><div class="stat-label">Pendente</div><div class="stat-value">R$ {{ total_pendente|floatformat:2 }}</div></div></div>
   <div class="col-md-4"><div class="stat-card"><div class="stat-label">Atrasado</div><div class="stat-value text-danger">R$ {{ total_atrasado|floatformat:2 }}</div></div></div>
-  <div class="col-md-4"><div class="stat-card"><div class="stat-label">OS com saldo liberado</div><div class="stat-value">{{ ordens_com_saldo|length }}</div></div></div>
+  <div class="col-md-4"><div class="stat-card"><div class="stat-label">OF a receber</div><div class="stat-value">{{ faturamentos_a_receber|length }}</div></div></div>
 </div>
 
 <div class="card mb-3">
   <div class="card-header bg-white d-flex justify-content-between align-items-center">
     <strong>Pagamentos pendentes</strong>
-    <a class="btn btn-primary" href="{% url 'pagamento_novo' %}"><i class="bi bi-plus"></i> Novo pagamento</a>
+    <a class="btn btn-outline-primary" href="{% url 'faturamento_lista' %}"><i class="bi bi-file-earmark-text"></i> Faturamento</a>
   </div>
   <div class="card-body p-0">
     <table class="table table-hover mb-0 align-middle">
@@ -36,23 +36,24 @@
 </div>
 
 <div class="card">
-  <div class="card-header bg-white"><strong>Ordens finalizadas/entregues com saldo a receber</strong></div>
+  <div class="card-header bg-white"><strong>Ordens de faturamento com saldo a receber</strong></div>
   <div class="card-body p-0">
     <table class="table table-hover mb-0 align-middle">
-      <thead><tr><th>OS</th><th>Cliente</th><th>Status</th><th class="text-end">Total</th><th class="text-end">Pago</th><th class="text-end">Saldo</th><th></th></tr></thead>
+      <thead><tr><th>OF</th><th>OS</th><th>Cliente</th><th>Status</th><th class="text-end">Total</th><th class="text-end">Pago</th><th class="text-end">Saldo</th><th></th></tr></thead>
       <tbody>
-        {% for o in ordens_com_saldo %}
+        {% for fat in faturamentos_a_receber %}
         <tr>
-          <td><a href="{% url 'ordem_detalhe' o.pk %}">#{{ o.numero }}</a></td>
-          <td>{{ o.cliente.nome }}</td>
-          <td><span class="badge badge-status-{{ o.status }}">{{ o.get_status_display }}</span></td>
-          <td class="text-end">R$ {{ o.valor_total|floatformat:2 }}</td>
-          <td class="text-end">R$ {{ o.saldo_pago|floatformat:2 }}</td>
-          <td class="text-end fw-semibold">R$ {{ o.saldo_pendente|floatformat:2 }}</td>
-          <td class="text-end"><a class="btn btn-sm btn-success" href="{% url 'pagamento_ordem_novo' o.pk %}"><i class="bi bi-cash"></i> Gerar</a></td>
+          <td><a href="{% url 'faturamento_editar' fat.pk %}">#{{ fat.numero }}</a></td>
+          <td><a href="{% url 'ordem_detalhe' fat.ordem.pk %}">#{{ fat.ordem.numero }}</a></td>
+          <td>{{ fat.ordem.cliente.nome }}</td>
+          <td><span class="badge badge-status-{{ fat.status }}">{{ fat.get_status_display }}</span></td>
+          <td class="text-end">R$ {{ fat.ordem.valor_total|floatformat:2 }}</td>
+          <td class="text-end">R$ {{ fat.ordem.saldo_pago|floatformat:2 }}</td>
+          <td class="text-end fw-semibold">R$ {{ fat.ordem.saldo_pendente|floatformat:2 }}</td>
+          <td class="text-end"><a class="btn btn-sm btn-success" href="{% url 'pagamento_faturamento_novo' fat.pk %}"><i class="bi bi-cash"></i> Gerar</a></td>
         </tr>
         {% empty %}
-        <tr><td colspan="7" class="text-center text-muted py-4">Nenhuma OS liberada com saldo pendente</td></tr>
+        <tr><td colspan="8" class="text-center text-muted py-4">Nenhuma ordem de faturamento com saldo pendente</td></tr>
         {% endfor %}
       </tbody>
     </table>

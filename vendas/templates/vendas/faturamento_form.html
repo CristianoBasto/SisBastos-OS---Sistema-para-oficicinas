@@ -1,0 +1,64 @@
+{% extends 'vendas/base.html' %}
+{% block title %}Ordem de Faturamento #{{ faturamento.numero }}{% endblock %}
+{% block page_title %}<i class="bi bi-file-earmark-text me-2"></i>Ordem de Faturamento #{{ faturamento.numero }}{% endblock %}
+{% block content %}
+<form method="post" enctype="multipart/form-data" class="card">
+  {% csrf_token %}
+  <div class="card-header bg-white d-flex justify-content-between align-items-center">
+    <strong>OS #{{ faturamento.ordem.numero }} - {{ faturamento.ordem.cliente.nome }}</strong>
+    <div class="d-flex gap-2">
+      {% if not faturamento.ordem.pagamento_quitado and not faturamento.ordem.pagamento_pendente_registrado and faturamento.status != 'CANCELADA' %}
+      <a class="btn btn-sm btn-success" href="{% url 'pagamento_faturamento_novo' faturamento.pk %}"><i class="bi bi-cash"></i> Gerar pagamento</a>
+      {% endif %}
+      <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{% url 'faturamento_pdf' faturamento.pk %}"><i class="bi bi-filetype-pdf"></i> PDF</a>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="alert alert-light border">
+      Documento interno para o financeiro emitir a nota fiscal no sistema do governo.
+    </div>
+    <div class="row g-3">
+      <div class="col-md-3">
+        <label class="form-label">Status</label>
+        <select class="form-select" name="status">
+          {% for v,l in status_choices %}<option value="{{ v }}" {% if faturamento.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3"><label class="form-label">Valor</label><input class="form-control" name="valor" value="{{ faturamento.valor|floatformat:2 }}"></div>
+      <div class="col-md-3">
+        <label class="form-label">Forma de pagamento</label>
+        <select class="form-select" name="forma_pagamento" id="forma-pagamento">
+          {% for v,l in forma_choices %}<option value="{{ v }}" {% if faturamento.forma_pagamento == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3" id="parcelas-campo">
+        <label class="form-label">Parcelas</label>
+        <select class="form-select" name="parcelas" id="parcelas">
+          {% for n in parcelas_opcoes %}<option value="{{ n }}" {% if faturamento.parcelas == n %}selected{% endif %}>{{ n }}x</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-12"><hr><strong>Dados da nota fiscal</strong></div>
+      <div class="col-md-4"><label class="form-label">Número da NF</label><input class="form-control" name="numero_nota_fiscal" value="{{ faturamento.numero_nota_fiscal|default:'' }}"></div>
+      <div class="col-md-4"><label class="form-label">Data emissão NF</label><input type="date" class="form-control" name="data_emissao_nota" value="{{ faturamento.data_emissao_nota|date:'Y-m-d' }}"></div>
+      <div class="col-md-4"><label class="form-label">Arquivo NF</label><input type="file" class="form-control" name="arquivo_nota_fiscal">{% if faturamento.arquivo_nota_fiscal %}<div class="form-text"><a href="{{ faturamento.arquivo_nota_fiscal.url }}" target="_blank">Abrir NF atual</a></div>{% endif %}</div>
+      <div class="col-12"><label class="form-label">Observação fiscal</label><textarea class="form-control" name="observacao_fiscal" rows="4">{{ faturamento.observacao_fiscal }}</textarea></div>
+    </div>
+  </div>
+  <div class="card-footer bg-white d-flex justify-content-end gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'ordem_detalhe' faturamento.ordem.pk %}">Cancelar</a>
+    <button class="btn btn-primary"><i class="bi bi-check2"></i> Salvar</button>
+  </div>
+</form>
+<script>
+  const forma = document.getElementById('forma-pagamento');
+  const parcelasCampo = document.getElementById('parcelas-campo');
+  const parcelas = document.getElementById('parcelas');
+  function atualizarParcelas() {
+    const parcelavel = forma.value === 'CARTAO' || forma.value === 'BOLETO';
+    parcelasCampo.style.display = parcelavel ? '' : 'none';
+    if (!parcelavel) parcelas.value = '1';
+  }
+  forma.addEventListener('change', atualizarParcelas);
+  atualizarParcelas();
+</script>
+{% endblock %}

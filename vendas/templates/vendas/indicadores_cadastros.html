@@ -1,0 +1,143 @@
+{% extends 'vendas/base.html' %}
+{% block title %}Indicadores de Cadastros{% endblock %}
+{% block page_title %}<i class="bi bi-boxes me-2"></i>Indicadores de Cadastros{% endblock %}
+{% block content %}
+<div class="card mb-3">
+  <div class="card-body">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold">Mês de análise</label>
+        <input class="form-control" type="month" name="mes" value="{{ mes_ref }}">
+      </div>
+      <div class="col-md-6">
+        <div class="text-muted small">Período: {{ inicio_mes|date:"d/m/Y" }} até {{ fim_mes|date:"d/m/Y" }}</div>
+      </div>
+      <div class="col-md-3 d-flex justify-content-md-end">
+        <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-funnel"></i> Atualizar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header bg-white"><strong>Peças/serviços mais vendidos</strong></div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0 align-middle">
+          <thead><tr><th>Código</th><th>Peça/serviço</th><th class="text-end">Qtd</th><th class="text-end">OS</th><th class="text-end">Total</th></tr></thead>
+          <tbody>
+            {% for item in pecas_mais_vendidas %}
+            <tr>
+              <td class="fw-semibold">{{ item.codigo }}</td>
+              <td>{{ item.nome|truncatechars:34 }}</td>
+              <td class="text-end">{{ item.quantidade|floatformat:2 }}</td>
+              <td class="text-end">{{ item.ordens }}</td>
+              <td class="text-end">R$ {{ item.total|floatformat:2 }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-3">Sem peças/serviços no período</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header bg-white"><strong>Materiais mais consumidos para reposição</strong></div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0 align-middle">
+          <thead><tr><th>Código</th><th>Material</th><th class="text-end">Consumo</th><th class="text-end">Estoque</th><th class="text-end">Mín.</th></tr></thead>
+          <tbody>
+            {% for item in materiais_mais_consumidos %}
+            <tr class="{% if item.estoque_baixo %}table-warning{% endif %}">
+              <td class="fw-semibold">{{ item.codigo }}</td>
+              <td>{{ item.nome|truncatechars:32 }}</td>
+              <td class="text-end">{{ item.quantidade|floatformat:2 }} {{ item.unidade }}</td>
+              <td class="text-end">{{ item.estoque_atual|floatformat:2 }}</td>
+              <td class="text-end">{{ item.estoque_minimo|floatformat:2 }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-3">Sem materiais consumidos no período</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .vertical-chart {
+    min-height: 260px;
+    display: flex;
+    align-items: flex-end;
+    gap: 14px;
+    padding: 14px 6px 0;
+    border-bottom: 1px solid #d8dee6;
+  }
+  .vertical-chart-item {
+    flex: 1 1 0;
+    min-width: 42px;
+    text-align: center;
+  }
+  .vertical-chart-value {
+    font-size: .78rem;
+    font-weight: 700;
+    margin-bottom: 5px;
+    white-space: nowrap;
+  }
+  .vertical-chart-bar {
+    width: 100%;
+    min-height: 10px;
+    border-radius: 6px 6px 0 0;
+  }
+  .vertical-chart-label {
+    font-size: .72rem;
+    line-height: 1.1;
+    margin-top: 8px;
+    min-height: 34px;
+    word-break: break-word;
+  }
+</style>
+
+<div class="row g-3 mt-1">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header bg-white"><strong>Gráfico de peças/serviços</strong></div>
+      <div class="card-body">
+        <div class="vertical-chart">
+        {% for item in pecas_mais_vendidas|slice:":8" %}
+        <div class="vertical-chart-item">
+          <div class="vertical-chart-value">{{ item.quantidade|floatformat:2 }}</div>
+          <div class="vertical-chart-bar bg-primary" style="height: {% widthratio item.quantidade pecas_mais_vendidas.0.quantidade 190 %}px;"></div>
+          <div class="vertical-chart-label">#{{ item.codigo }}<br>{{ item.nome|truncatechars:18 }}</div>
+        </div>
+        {% empty %}
+        <div class="text-muted text-center py-3">Sem dados para gráfico</div>
+        {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header bg-white"><strong>Gráfico de consumo de materiais</strong></div>
+      <div class="card-body">
+        <div class="vertical-chart">
+        {% for item in materiais_mais_consumidos|slice:":8" %}
+        <div class="vertical-chart-item">
+          <div class="vertical-chart-value">{{ item.quantidade|floatformat:2 }}</div>
+          <div class="vertical-chart-bar bg-success" style="height: {% widthratio item.quantidade materiais_mais_consumidos.0.quantidade 190 %}px;"></div>
+          <div class="vertical-chart-label">#{{ item.codigo }}<br>{{ item.nome|truncatechars:18 }}</div>
+        </div>
+        {% empty %}
+        <div class="text-muted text-center py-3">Sem dados para gráfico</div>
+        {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

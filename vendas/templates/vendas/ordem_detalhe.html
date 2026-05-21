@@ -19,11 +19,11 @@
             <a href="{% url 'ordem_entrega_pdf' ordem.pk %}" target="_blank" class="btn btn-sm btn-outline-success"><i class="bi bi-filetype-pdf"></i> Entrega</a>
             {% endif %}
           {% endif %}
-          {% if not ordem.pagamento_quitado and not ordem.pagamento_pendente_registrado %}
+          {% if perfil_gerente or perfil_financeiro %}
             {% if ordem.status == 'FINALIZADO' or ordem.status == 'ENTREGUE' %}
-            {% if perfil_gerente or perfil_financeiro %}
-            <a href="{% url 'pagamento_ordem_novo' ordem.pk %}" class="btn btn-sm btn-success"><i class="bi bi-cash"></i> Pagamento</a>
-            {% endif %}
+              {% if not faturamento_ativo %}
+              <a href="{% url 'faturamento_gerar' ordem.pk %}" class="btn btn-sm btn-outline-warning"><i class="bi bi-file-earmark-text"></i> Ordem Faturamento</a>
+              {% endif %}
             {% endif %}
           {% endif %}
           {% if not ordem.pagamento_registrado %}
@@ -124,6 +124,35 @@
           {% for p in pagamentos %}<tr><td>{{ p.data_pagamento|date:"d/m/Y" }}</td><td>{{ p.data_vencimento|date:"d/m/Y"|default:"-" }}</td><td>{{ p.get_forma_pagamento_display }}{% if p.parcelas > 1 %} {{ p.parcelas }}x{% endif %}</td><td>{% if p.nota_fiscal_emitida %}{{ p.numero_nota_fiscal|default:"Emitida" }}{% else %}-{% endif %}</td><td><span class="badge badge-status-{{ p.status }}">{{ p.get_status_display }}</span></td><td class="text-end">R$ {{ p.valor|floatformat:2 }}</td><td class="text-end"><a class="btn btn-sm btn-outline-secondary" target="_blank" href="{% url 'pagamento_recibo_pdf' p.pk %}"><i class="bi bi-filetype-pdf"></i></a>{% if perfil_gerente or perfil_financeiro %} <a class="btn btn-sm btn-outline-primary" href="{% url 'pagamento_editar' p.pk %}"><i class="bi bi-pencil"></i></a>{% endif %}</td></tr>
           {% empty %}<tr><td colspan="6" class="text-center text-muted py-3">Nenhum pagamento registrado</td></tr>{% endfor %}
         </tbody></table>
+      </div>
+    </div>
+    {% endif %}
+    {% if perfil_gerente or perfil_financeiro %}
+    <div class="card mt-3">
+      <div class="card-header bg-white"><strong>Faturamento / Nota Fiscal</strong></div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0 align-middle">
+          <thead><tr><th>Ordem</th><th>Status</th><th>NF</th><th class="text-end">Valor</th><th></th></tr></thead>
+          <tbody>
+            {% for fat in faturamentos %}
+            <tr>
+              <td>#{{ fat.numero }}</td>
+              <td><span class="badge badge-status-{{ fat.status }}">{{ fat.get_status_display }}</span></td>
+              <td>{{ fat.numero_nota_fiscal|default:"-" }}</td>
+              <td class="text-end">R$ {{ fat.valor|floatformat:2 }}</td>
+              <td class="text-end">
+                <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{% url 'faturamento_pdf' fat.pk %}"><i class="bi bi-filetype-pdf"></i></a>
+                <a class="btn btn-sm btn-outline-primary" href="{% url 'faturamento_editar' fat.pk %}"><i class="bi bi-pencil"></i></a>
+                {% if not ordem.pagamento_quitado and not ordem.pagamento_pendente_registrado and fat.status != 'CANCELADA' %}
+                <a class="btn btn-sm btn-success" href="{% url 'pagamento_faturamento_novo' fat.pk %}"><i class="bi bi-cash"></i></a>
+                {% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-3">Nenhuma ordem de faturamento gerada</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
       </div>
     </div>
     {% endif %}

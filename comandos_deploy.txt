@@ -1,0 +1,285 @@
+1. No servidor: criar repo e app
+No Ubuntu:
+
+cd ~
+
+mkdir torneariarepo torneariaapp
+Criar o repositório bare:
+
+cd ~/torneariarepo
+git init --bare
+Criar a pasta app como repositório normal:
+
+cd ~/torneariaapp
+git init
+git remote add torneariarepo ~/torneariarepo
+Não precisa fazer git add . nem commit no servidor agora, porque a pasta ainda está vazia. O código vai vir do seu PC.
+
+2. No seu PC Windows: preparar o projeto
+No PowerShell:
+
+cd C:\Users\Cristiano\Pictures\gerenciamento_tornearia
+Veja se já é um repositório Git:
+
+git status
+Se aparecer erro dizendo que não é repositório, rode:
+
+git init
+Agora adicione tudo:
+
+git add .
+git commit -m "Initial deploy tornearia"
+Se o branch estiver como master, renomeie para main:
+
+git branch -M main
+3. No PC: adicionar remoto do servidor
+
+git remote add torneariarepo cristiano@172.22.161.12:~/torneariarepo
+Se já existir remoto com esse nome:
+
+git remote remove torneariarepo
+git remote add torneariarepo cristiano@172.22.161.12:~/torneariarepo
+4. No PC: enviar para o servidor
+
+git push torneariarepo main
+5. No servidor: puxar para a pasta app
+No Ubuntu:
+
+cd ~/torneariaapp
+git pull torneariarepo main
+
+
+
+################################################################
+
+
+3. Entrar na pasta do projeto
+No servidor:
+
+cd /home/cristiano/torneariaapp
+4. Instalar dependências do sistema
+
+sudo apt update
+sudo apt install -y python3-venv python3-pip postgresql postgresql-contrib libpq-dev python3-dev
+5. Criar banco PostgreSQL
+
+sudo -u postgres psql
+Dentro do Postgres:
+
+CREATE DATABASE tornearia_db;
+CREATE USER tornearia_cristiano WITH PASSWORD '@Aninhoneves24#';
+ALTER ROLE tornearia_cristiano SET client_encoding TO 'utf8';
+ALTER ROLE tornearia_cristiano SET default_transaction_isolation TO 'read committed';
+ALTER ROLE tornearia_cristiano SET timezone TO 'America/Sao_Paulo';
+GRANT ALL PRIVILEGES ON DATABASE tornearia_db TO tornearia_cristiano;
+\q
+Depois:
+
+sudo -u postgres psql -d tornearia_db
+Dentro:
+
+GRANT ALL ON SCHEMA public TO tornearia_cristiano;
+\q
+
+
+
+6. Criar ambiente virtual
+
+cd /home/cristiano/torneariaapp
+
+python3 -m venv venv
+source venv/bin/activate
+
+
+7. Instalar dependências Python
+
+pip install --upgrade pip
+pip install -r requirements.txt
+pip install gunicorn psycopg2-binary
+Se quiser deixar fixo:
+
+echo "gunicorn" >> requirements.txt
+echo "psycopg2-binary" >> requirements.txt
+
+
+8. Ajustar Django para PostgreSQL
+No projeto, o core/settings.py precisa ter o banco lendo variáveis de ambiente. A parte do DATABASES deve ficar assim:
+
+DATABASES = {
+    'default': {
+        'ENGINE': os.environ.get('DB_ENGINE', 'django.db.backends.sqlite3'),
+        'NAME': os.environ.get('POSTGRES_DB', BASE_DIR / 'db.sqlite3'),
+        'USER': os.environ.get('POSTGRES_USER', ''),
+        'PASSWORD': os.environ.get('POSTGRES_PASSWORD', ''),
+        'HOST': os.environ.get('POSTGRES_HOST', ''),
+        'PORT': os.environ.get('POSTGRES_PORT', ''),
+    }
+}
+Mas o ideal é separar SQLite local e PostgreSQL produção assim:
+
+if os.environ.get('POSTGRES_DB'):
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': os.environ.get('POSTGRES_DB'),
+            'USER': os.environ.get('POSTGRES_USER'),
+            'PASSWORD': os.environ.get('POSTGRES_PASSWORD'),
+            'HOST': os.environ.get('POSTGRES_HOST', 'localhost'),
+            'PORT': os.environ.get('POSTGRES_PORT', '5432'),
+        }
+    }
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
+Também confirme no topo do settings.py:
+
+import os
+9. Rodar migrations no PostgreSQL
+Ainda com o venv ativo:
+
+export DJANGO_DEBUG=False
+export DJANGO_ALLOWED_HOSTS=172.22.161.12,localhost,127.0.0.1
+export DJANGO_CSRF_TRUSTED_ORIGINS=http://172.22.161.12:8081
+export DJANGO_SECRET_KEY='SUA_CHAVE_GRANDE_AQUI'
+export POSTGRES_DB=tornearia_db
+export POSTGRES_USER=tornearia_user
+export POSTGRES_PASSWORD='SENHA_FORTE_AQUI'
+export POSTGRES_HOST=localhost
+export POSTGRES_PORT=5432
+
+python manage.py migrate
+python manage.py collectstatic
+python manage.py createsuperuser
+
+
+10. Criar serviço Gunicorn da tornearia
+
+sudo nano /etc/systemd/system/gunicorn-tornearia.service
+
+
+Conteúdo:
+
+[Unit]
+Description=Gunicorn - G2 Tornearia
+After=network.target postgresql.service
+
+[Service]
+User=cristiano
+Group=cristiano
+WorkingDirectory=/home/cristiano/torneariaapp
+ExecStart=/home/cristiano/torneariaapp/venv/bin/gunicorn \
+          --workers 3 \
+          --bind 127.0.0.1:8002 \
+          core.wsgi:application
+Restart=always
+
+Environment="DJANGO_DEBUG=False"
+Environment="DJANGO_ALLOWED_HOSTS=172.22.161.12,localhost,127.0.0.1"
+Environment="DJANGO_CSRF_TRUSTED_ORIGINS=http://172.22.161.12:8081"
+Environment="DJANGO_SECRET_KEY="ga7rzmt$sgy84z$^r_jnf1ep#+vtg3l-)e$@o7q#lq9mjjpvoo"
+
+Environment="POSTGRES_DB=tornearia_db"
+Environment="POSTGRES_USER=tornearia_cristiano"
+Environment="POSTGRES_PASSWORD=@Aninhoneves24#"
+Environment="POSTGRES_HOST=localhost"
+Environment="POSTGRES_PORT=5432"
+
+
+[Install]
+WantedBy=multi-user.target
+
+
+Ativar:
+
+sudo systemctl daemon-reload
+sudo systemctl enable gunicorn-tornearia
+sudo systemctl start gunicorn-tornearia
+sudo systemctl status gunicorn-tornearia
+
+
+
+
+Testar localmente:
+
+curl -I http://127.0.0.1:8002
+
+
+
+11. Criar Nginx para porta pública 8081
+
+sudo nano /etc/nginx/sites-available/tornearia
+Conteúdo:
+
+server {
+    listen 8081;
+    server_name 172.22.161.12;
+
+    client_max_body_size 20M;
+
+    location /static/ {
+        alias /home/cristiano/torneariaapp/staticfiles/;
+    }
+
+    location /media/ {
+        alias /home/cristiano/torneariaapp/media/;
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:8002;
+        proxy_set_header Host $host:$server_port;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
+
+Ativar:
+
+sudo ln -s /etc/nginx/sites-available/tornearia /etc/nginx/sites-enabled/tornearia
+
+
+Testar:
+
+sudo nginx -t
+
+
+Recarregar:
+
+sudo systemctl reload nginx
+
+
+12. Liberar firewall
+
+sudo ufw allow 8081/tcp
+
+Não precisa liberar 8002, porque ele fica interno no servidor.
+
+13. Acessar
+No navegador:
+
+http://172.22.161.12:8081
+14. Comandos úteis de manutenção
+Reiniciar sistema:
+
+sudo systemctl restart gunicorn-tornearia
+Ver logs:
+
+sudo journalctl -u gunicorn-tornearia -n 100 --no-pager
+Ver portas:
+
+sudo ss -tulpn | grep gunicorn
+Ver Nginx:
+
+sudo systemctl status nginx
+Resumo final
+Use assim:
+
+80   -> site atual      -> 127.0.0.1:8000
+8080 -> SisPlay         -> 127.0.0.1:8001
+8081 -> G2 Tornearia    -> 127.0.0.1:8002
+Esse caminho respeita seus dois projetos existentes e evita conflito de porta.

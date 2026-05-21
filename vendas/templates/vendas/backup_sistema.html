@@ -7,7 +7,8 @@
     <div class="card h-100">
       <div class="card-header bg-white"><strong>Backup do banco</strong></div>
       <div class="card-body">
-        <p class="text-muted">Baixe uma cópia do banco SQLite atual do sistema.</p>
+        <p class="text-muted mb-2">Baixe uma cópia do banco de dados atual do sistema.</p>
+        <div class="small text-muted mb-3">Banco configurado: <strong>{{ banco_tipo }}</strong></div>
         <a class="btn btn-primary" href="{% url 'backup_banco' %}"><i class="bi bi-download"></i> Baixar backup</a>
       </div>
     </div>
