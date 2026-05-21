@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 532 246" role="img" aria-label="G2 Torneadora">
+  <defs>
+    <linearGradient id="silver" x1="0" x2="1">
+      <stop offset="0" stop-color="#f7f7f7"/>
+      <stop offset=".18" stop-color="#9d9d9d"/>
+      <stop offset=".36" stop-color="#ffffff"/>
+      <stop offset=".55" stop-color="#c8c8c8"/>
+      <stop offset=".75" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#b8b8b8"/>
+    </linearGradient>
+    <linearGradient id="darkCut" x1="0" x2="1">
+      <stop offset="0" stop-color="#020304"/>
+      <stop offset="1" stop-color="#090a0c"/>
+    </linearGradient>
+  </defs>
+  <rect width="532" height="246" fill="#050607"/>
+  <g transform="translate(17 -2)">
+    <circle cx="116" cy="78" r="68" fill="#ee1b2a"/>
+    <circle cx="116" cy="78" r="44" fill="#050607"/>
+    <g fill="#ee1b2a" transform="translate(116 78)">
+      <rect x="-6" y="-82" width="12" height="34" rx="1" transform="rotate(0)"/>
+      <rect x="-6" y="-82" width="12" height="34" rx="1" transform="rotate(18)"/>
+      <rect x="-6" y="-82" width="12" height="34" rx="1" transform="rotate(36)"/>
+      <rect x="-6" y="-82" width="12" height="34" rx="1" transform="rotate(54)"/>
+      <rect x="-6" y="-82" width="12" height="34" rx="1" transform="rotate(72)"/>
+      <rect x="-6" y="-82" width="12" height="34" rx="1" transform="rotate(90)"/>
+      <rect x="-6" y="-82" width="12" height="34" rx="1" transform="rotate(108)"/>
+      <rect x="-6" y="-82" width="12" height="34" rx="1" transform="rotate(126)"/>
+      <rect x="-6" y="-82" width="12" height="34" rx="1" transform="rotate(144)"/>
+      <rect x="-6" y="-82" width="12" height="34" rx="1" transform="rotate(162)"/>
+      <rect x="-6" y="-82" width="12" height="34" rx="1" transform="rotate(180)"/>
+      <rect x="-6" y="-82" width="12" height="34" rx="1" transform="rotate(198)"/>
+      <rect x="-6" y="-82" width="12" height="34" rx="1" transform="rotate(216)"/>
+      <rect x="-6" y="-82" width="12" height="34" rx="1" transform="rotate(234)"/>
+      <rect x="-6" y="-82" width="12" height="34" rx="1" transform="rotate(252)"/>
+      <rect x="-6" y="-82" width="12" height="34" rx="1" transform="rotate(270)"/>
+      <rect x="-6" y="-82" width="12" height="34" rx="1" transform="rotate(288)"/>
+      <rect x="-6" y="-82" width="12" height="34" rx="1" transform="rotate(306)"/>
+      <rect x="-6" y="-82" width="12" height="34" rx="1" transform="rotate(324)"/>
+      <rect x="-6" y="-82" width="12" height="34" rx="1" transform="rotate(342)"/>
+    </g>
+    <path fill="url(#silver)" d="M143 40h168l-45 55H154c-29 0-49 17-49 40 0 22 18 37 46 37h86v-38h-73l30-39h301c15 0 23 7 23 19 0 13-9 19-24 19H358v39h134l-34 50H287V95l45-55h123c54 0 86 27 86 71 0 45-34 72-91 72h-92v-11h-71v50H143c-63 0-107-34-107-86C36 79 82 40 143 40z"/>
+    <path fill="url(#darkCut)" d="M190 105h267c11 0 17 5 17 14 0 10-6 15-18 15H235l-29 38h-60z"/>
+    <path fill="#ee1b2a" d="M270 190h31l-8 31h-31z"/>
+    <text x="40" y="232" fill="url(#silver)" font-family="Arial Black, Impact, sans-serif" font-size="50" font-style="italic" font-weight="900">TORNEADORA</text>
+  </g>
+</svg>

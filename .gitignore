@@ -4,9 +4,10 @@
 *.pyc
 __pycache__
 db.sqlite3
-static/
 media/
 sistema_manutencao/local_settings.py
+core/local_settings.py
+staticfiles/
 
 # Backup files #
 *.bak
@@ -136,4 +137,4 @@ GitHub.sublime-settings
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
-.history
+.historystaticfiles/

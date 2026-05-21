@@ -1,0 +1,39 @@
+"""
+Copie este arquivo para core/local_settings.py no servidor.
+
+O arquivo core/local_settings.py não deve ser enviado ao Git, pois guarda
+senhas e configurações específicas da produção.
+"""
+
+from pathlib import Path
+
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+SECRET_KEY = 'troque-por-uma-chave-grande-e-segura'
+DEBUG = False
+
+ALLOWED_HOSTS = [
+    '172.22.161.12',
+    'localhost',
+    '127.0.0.1',
+]
+
+CSRF_TRUSTED_ORIGINS = [
+    'http://172.22.161.12:8081',
+]
+
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': 'tornearia_db',
+        'USER': 'tornearia_user',
+        'PASSWORD': 'SENHA_FORTE_AQUI',
+        'HOST': 'localhost',
+        'PORT': '5432',
+    }
+}
+
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+MEDIA_ROOT = BASE_DIR / 'media'
