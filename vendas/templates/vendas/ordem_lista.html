@@ -26,7 +26,7 @@
           <td><span class="badge badge-status-{{ o.status }} rounded-pill">{{ o.get_status_display }}</span></td>
           <td><span class="badge badge-prioridade-{{ o.prioridade }} rounded-pill">{{ o.get_prioridade_display }}</span></td>
           <td>{{ o.prazo_entrega|date:"d/m/Y"|default:"-" }}</td>
-          {% if not perfil_producao or perfil_gerente %}<td class="text-end">R$ {{ o.valor_total|floatformat:2 }}</td>{% endif %}
+          {% if not perfil_producao or perfil_gerente %}<td class="text-end">R$ {{o.valor_total|moeda }}</td>{% endif %}
         </tr>
         {% empty %}<tr><td colspan="{% if not perfil_producao or perfil_gerente %}7{% else %}6{% endif %}" class="text-center text-muted py-4">Nenhuma ordem cadastrada</td></tr>{% endfor %}
       </tbody>

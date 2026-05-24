@@ -1,0 +1,52 @@
+{% extends 'vendas/base.html' %}
+{% block title %}Veículos{% endblock %}
+{% block page_title %}<i class="bi bi-car-front me-2"></i>Veículos{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header bg-white d-flex gap-2 justify-content-between align-items-center">
+    <form class="d-flex gap-2" method="get">
+      <input class="form-control" name="q" value="{{ q }}" placeholder="Buscar placa, modelo, marca ou cliente">
+      <button class="btn btn-outline-secondary"><i class="bi bi-search"></i></button>
+    </form>
+    {% if not perfil_financeiro or perfil_gerente %}
+    <a class="btn btn-primary" href="{% url 'veiculo_novo' %}"><i class="bi bi-plus"></i> Veículo</a>
+    {% endif %}
+  </div>
+  <div class="card-body p-0">
+    <table class="table table-hover mb-0 align-middle">
+      <thead>
+        <tr>
+          <th>Placa</th>
+          <th>Cliente</th>
+          <th>Marca/Modelo</th>
+          <th>Ano</th>
+          <th>Cor</th>
+          <th class="text-end">Km</th>
+          <th class="text-end">Faturado</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for v in page %}
+        <tr>
+          <td><a class="fw-semibold text-decoration-none" href="{% url 'veiculo_detalhe' v.pk %}">{{ v.placa }}</a></td>
+          <td><a href="{% url 'cliente_detalhe' v.cliente.pk %}" class="text-decoration-none">{{ v.cliente.nome }}</a></td>
+          <td>{{ v.marca|default:"-" }} {{ v.modelo }}</td>
+          <td>{{ v.ano|default:"-" }}</td>
+          <td>{{ v.cor|default:"-" }}</td>
+          <td class="text-end">{{ v.quilometragem|default:"-" }}</td>
+          <td class="text-end">R$ {{ v.total_faturado|moeda }}</td>
+          <td class="text-end">
+            {% if not perfil_financeiro or perfil_gerente %}
+            <a class="btn btn-sm btn-outline-primary" href="{% url 'veiculo_editar' v.pk %}"><i class="bi bi-pencil"></i></a>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center text-muted py-4">Nenhum veículo cadastrado</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

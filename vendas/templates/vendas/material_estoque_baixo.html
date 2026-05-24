@@ -1,11 +1,11 @@
 {% extends 'vendas/base.html' %}
-{% block title %}Materiais com Estoque Baixo{% endblock %}
-{% block page_title %}<i class="bi bi-exclamation-triangle me-2"></i>Materiais com Estoque Baixo{% endblock %}
+{% block title %}Materiais/Peças com Estoque Baixo{% endblock %}
+{% block page_title %}<i class="bi bi-exclamation-triangle me-2"></i>Materiais/Peças com Estoque Baixo{% endblock %}
 {% block content %}
 <div class="card">
   <div class="card-header bg-white d-flex justify-content-between align-items-center">
     <strong>Reposição necessária</strong>
-    <a class="btn btn-outline-primary" href="{% url 'material_lista' %}"><i class="bi bi-box-seam"></i> Materiais</a>
+    <a class="btn btn-outline-primary" href="{% url 'material_lista' %}"><i class="bi bi-box-seam"></i> Materiais/Peças</a>
   </div>
   <div class="card-body p-0">
     <table class="table table-hover mb-0 align-middle">

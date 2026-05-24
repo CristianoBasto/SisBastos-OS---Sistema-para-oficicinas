@@ -62,11 +62,11 @@
     {% endfor %}
   </table>
   <div class="linha"></div>
-  <div class="d-flex justify-content-between"><span>Subtotal:</span><span>R$ {{ venda.subtotal|floatformat:2 }}</span></div>
+  <div class="d-flex justify-content-between"><span>Subtotal:</span><span>R$ {{venda.subtotal|moeda }}</span></div>
   {% if venda.desconto > 0 %}
-  <div class="d-flex justify-content-between"><span>Desconto:</span><span>- R$ {{ venda.desconto|floatformat:2 }}</span></div>
+  <div class="d-flex justify-content-between"><span>Desconto:</span><span>- R$ {{venda.desconto|moeda }}</span></div>
   {% endif %}
-  <div class="d-flex justify-content-between fw-bold" style="font-size:16px; margin-top:4px;"><span>TOTAL:</span><span>R$ {{ venda.total|floatformat:2 }}</span></div>
+  <div class="d-flex justify-content-between fw-bold" style="font-size:16px; margin-top:4px;"><span>TOTAL:</span><span>R$ {{venda.total|moeda }}</span></div>
   <div class="mt-1">Pagamento: {{ venda.forma_pagamento.nome }}</div>
   <div class="linha"></div>
   {% if venda.observacoes %}

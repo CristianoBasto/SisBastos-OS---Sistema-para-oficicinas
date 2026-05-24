@@ -1,0 +1,36 @@
+{% extends 'vendas/base.html' %}
+{% block title %}{{ titulo }}{% endblock %}
+{% block page_title %}<i class="bi bi-car-front me-2"></i>{{ titulo }}{% endblock %}
+{% block content %}
+<form method="post" class="card">
+  {% csrf_token %}
+  <div class="card-body">
+    <div class="row g-3">
+      <div class="col-md-5">
+        <label class="form-label">Cliente</label>
+        <select class="form-select" name="cliente" required>
+          <option value="">Selecione</option>
+          {% for cliente in clientes %}
+          <option value="{{ cliente.pk }}" {% if obj.cliente_id == cliente.pk %}selected{% endif %}>{{ cliente.codigo }} - {{ cliente.nome }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2"><label class="form-label">Placa</label><input class="form-control text-uppercase" name="placa" value="{{ obj.placa|default:'' }}" required></div>
+      <div class="col-md-3"><label class="form-label">Marca</label><input class="form-control" name="marca" value="{{ obj.marca|default:'' }}"></div>
+      <div class="col-md-2"><label class="form-label">Ano</label><input type="number" class="form-control" name="ano" value="{{ obj.ano|default:'' }}" min="1900" max="2100"></div>
+      <div class="col-md-5"><label class="form-label">Modelo</label><input class="form-control" name="modelo" value="{{ obj.modelo|default:'' }}" required></div>
+      <div class="col-md-3"><label class="form-label">Cor</label><input class="form-control" name="cor" value="{{ obj.cor|default:'' }}"></div>
+      <div class="col-md-4"><label class="form-label">Quilometragem</label><input type="number" class="form-control" name="quilometragem" value="{{ obj.quilometragem|default:'' }}" min="0"></div>
+      <div class="col-md-6"><label class="form-label">Chassi</label><input class="form-control text-uppercase" name="chassi" value="{{ obj.chassi|default:'' }}"></div>
+      <div class="col-12"><label class="form-label">Observações</label><textarea class="form-control" name="observacoes" rows="4">{{ obj.observacoes|default:'' }}</textarea></div>
+      {% if obj %}
+      <div class="col-12"><label class="form-check"><input class="form-check-input" type="checkbox" name="ativo" {% if obj.ativo %}checked{% endif %}> <span class="form-check-label">Ativo</span></label></div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="card-footer bg-white d-flex gap-2 justify-content-end">
+    <a class="btn btn-outline-secondary" href="{% url 'veiculo_lista' %}">Cancelar</a>
+    <button class="btn btn-primary"><i class="bi bi-check2"></i> Salvar</button>
+  </div>
+</form>
+{% endblock %}

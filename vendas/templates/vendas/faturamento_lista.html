@@ -18,7 +18,7 @@
           <td>{{ ordem.cliente.nome|truncatechars:34 }}</td>
           <td>{{ ordem.titulo|truncatechars:42 }}</td>
           <td><span class="badge badge-status-{{ ordem.status }}">{{ ordem.get_status_display }}</span></td>
-          <td class="text-end">R$ {{ ordem.valor_total|floatformat:2 }}</td>
+          <td class="text-end">R$ {{ordem.valor_total|moeda }}</td>
           <td class="text-end">
             <a class="btn btn-sm btn-warning" href="{% url 'faturamento_gerar' ordem.pk %}">
               <i class="bi bi-file-earmark-plus"></i> Gerar OF
@@ -39,7 +39,7 @@
         <select class="form-select" name="cliente">
           <option value="">Todos</option>
           {% for cliente in clientes %}
-          <option value="{{ cliente.pk }}" {% if filtros.cliente == cliente.pk|stringformat:"s" %}selected{% endif %}>#{{ cliente.codigo }} - {{ cliente.nome }}</option>
+          <option value="{{ cliente.pk }}" {% if filtros.cliente == cliente.pk|stringformat:"s" %}selected{% endif %}>{{ cliente.codigo }} - {{ cliente.nome }}</option>
           {% endfor %}
         </select>
       </div>
@@ -82,7 +82,7 @@
             {% endif %}
           </td>
           <td>{{ fat.data_geracao|date:"d/m/Y H:i" }}</td>
-          <td class="text-end">R$ {{ fat.valor|floatformat:2 }}</td>
+          <td class="text-end">R$ {{fat.valor|moeda }}</td>
           <td class="text-end">
             <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{% url 'faturamento_pdf' fat.pk %}"><i class="bi bi-filetype-pdf"></i></a>
             <a class="btn btn-sm btn-outline-primary" href="{% url 'faturamento_editar' fat.pk %}"><i class="bi bi-pencil"></i></a>

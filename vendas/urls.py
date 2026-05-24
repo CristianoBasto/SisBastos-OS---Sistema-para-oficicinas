@@ -9,12 +9,17 @@ urlpatterns = [
     # Dashboard
     path('', views.dashboard, name='dashboard'),
 
-    # Tornearia
+    # SisBastos OS
     path('clientes/', views.cliente_lista, name='cliente_lista'),
     path('clientes/novo/', views.cliente_novo, name='cliente_novo'),
     path('clientes/<int:pk>/editar/', views.cliente_editar, name='cliente_editar'),
     path('clientes/<int:pk>/', views.cliente_detalhe, name='cliente_detalhe'),
     path('api/cnpj/<str:cnpj>/', views.api_cnpj, name='api_cnpj'),
+
+    path('veiculos/', views.veiculo_lista, name='veiculo_lista'),
+    path('veiculos/novo/', views.veiculo_novo, name='veiculo_novo'),
+    path('veiculos/<int:pk>/editar/', views.veiculo_editar, name='veiculo_editar'),
+    path('veiculos/<int:pk>/', views.veiculo_detalhe, name='veiculo_detalhe'),
 
     path('servicos/', views.servico_lista, name='servico_lista'),
     path('servicos/novo/', views.servico_novo, name='servico_novo'),
@@ -57,7 +62,7 @@ urlpatterns = [
     path('faturamento/<int:faturamento_pk>/pagamento/', views.pagamento_novo, name='pagamento_faturamento_novo'),
     path('ordens/<int:ordem_pk>/faturamento/gerar/', views.faturamento_gerar, name='faturamento_gerar'),
 
-    path('relatorios/tornearia/', views.relatorio_tornearia, name='relatorio_tornearia'),
+    path('relatorios/financeiro/', views.relatorio_tornearia, name='relatorio_tornearia'),
     path('backup/', views.backup_sistema, name='backup_sistema'),
     path('backup/banco/', views.backup_banco, name='backup_banco'),
     path('exportar/clientes.csv', views.exportar_clientes_csv, name='exportar_clientes_csv'),

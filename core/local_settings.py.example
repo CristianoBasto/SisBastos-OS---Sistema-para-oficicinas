@@ -27,8 +27,8 @@ CSRF_TRUSTED_ORIGINS = [
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'tornearia_db',
-        'USER': 'tornearia_user',
+        'NAME': 'sisbastos_os_db',
+        'USER': 'sisbastos_os_user',
         'PASSWORD': 'SENHA_FORTE_AQUI',
         'HOST': 'localhost',
         'PORT': '5432',

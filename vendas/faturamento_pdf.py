@@ -100,6 +100,6 @@ def gerar_ordem_faturamento_pdf(faturamento):
     commands.append(_hline(PAGE_WIDTH - MARGIN - 230, PAGE_WIDTH - MARGIN - 22, sign_y))
     commands.append(_line("Responsavel financeiro", MARGIN + 72, sign_y - 14, 8, False, (0.42, 0.46, 0.50)))
     commands.append(_line("Emissao da nota fiscal", PAGE_WIDTH - MARGIN - 172, sign_y - 14, 8, False, (0.42, 0.46, 0.50)))
-    commands.append(_line("G2 Torneadora", MARGIN, 20, 8, True, (0.32, 0.36, 0.40)))
+    commands.append(_line("SisBastos OS", MARGIN, 20, 8, True, (0.32, 0.36, 0.40)))
 
     return _build_pdf([b"".join(commands)])

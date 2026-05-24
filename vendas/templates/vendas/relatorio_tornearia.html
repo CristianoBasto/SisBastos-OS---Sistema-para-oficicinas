@@ -24,28 +24,28 @@
   <div class="col-md-3">
     <div class="stat-card">
       <div class="stat-label">Faturamento geral</div>
-      <div class="stat-value">R$ {{ totais.faturamento|floatformat:2|default:"0.00" }}</div>
+      <div class="stat-value">R$ {{totais.faturamento|moeda }}</div>
       <small>{{ totais.qtd_ordens|default:0 }} ordens</small>
     </div>
   </div>
   <div class="col-md-3">
     <div class="stat-card" style="border-left-color:#10b981;">
       <div class="stat-label">Recebido no mês</div>
-      <div class="stat-value">R$ {{ recebido.total|floatformat:2|default:"0.00" }}</div>
+      <div class="stat-value">R$ {{recebido.total|moeda }}</div>
       <small>{{ recebido.qtd|default:0 }} pagamento(s)</small>
     </div>
   </div>
   <div class="col-md-3">
     <div class="stat-card" style="border-left-color:#f59e0b;">
       <div class="stat-label">Pendente no mês</div>
-      <div class="stat-value">R$ {{ pendente.total|floatformat:2|default:"0.00" }}</div>
+      <div class="stat-value">R$ {{pendente.total|moeda }}</div>
       <small>{{ pendente.qtd|default:0 }} cobrança(s)</small>
     </div>
   </div>
   <div class="col-md-3">
     <div class="stat-card" style="border-left-color:#ef4444;">
       <div class="stat-label">Atrasado no mês</div>
-      <div class="stat-value text-danger">R$ {{ atrasado.total|floatformat:2|default:"0.00" }}</div>
+      <div class="stat-value text-danger">R$ {{atrasado.total|moeda }}</div>
       <small>{{ atrasado.qtd|default:0 }} cobrança(s)</small>
     </div>
   </div>
@@ -62,10 +62,10 @@
             {% for item in formas_pagamento %}
             <tr>
               <td>{{ item.forma }} <span class="text-muted small">({{ item.qtd }})</span></td>
-              <td class="text-end text-success">R$ {{ item.recebido|floatformat:2 }}</td>
-              <td class="text-end">R$ {{ item.pendente|floatformat:2 }}</td>
-              <td class="text-end text-danger">R$ {{ item.atrasado|floatformat:2 }}</td>
-              <td class="text-end fw-semibold">R$ {{ item.total|floatformat:2 }}</td>
+              <td class="text-end text-success">R$ {{item.recebido|moeda }}</td>
+              <td class="text-end">R$ {{item.pendente|moeda }}</td>
+              <td class="text-end text-danger">R$ {{item.atrasado|moeda }}</td>
+              <td class="text-end fw-semibold">R$ {{item.total|moeda }}</td>
             </tr>
             {% empty %}
             <tr><td colspan="5" class="text-center text-muted py-3">Sem pagamentos no mês</td></tr>
@@ -84,11 +84,11 @@
           <tbody>
             {% for item in clientes_financeiro %}
             <tr>
-              <td>#{{ item.cliente.codigo }} - {{ item.cliente.nome|truncatechars:32 }} <span class="text-muted small">({{ item.qtd }})</span></td>
-              <td class="text-end text-success">R$ {{ item.recebido|floatformat:2 }}</td>
-              <td class="text-end">R$ {{ item.pendente|floatformat:2 }}</td>
-              <td class="text-end text-danger">R$ {{ item.atrasado|floatformat:2 }}</td>
-              <td class="text-end fw-semibold">R$ {{ item.total|floatformat:2 }}</td>
+              <td>{{ item.cliente.codigo }} - {{ item.cliente.nome|truncatechars:32 }} <span class="text-muted small">({{ item.qtd }})</span></td>
+              <td class="text-end text-success">R$ {{item.recebido|moeda }}</td>
+              <td class="text-end">R$ {{item.pendente|moeda }}</td>
+              <td class="text-end text-danger">R$ {{item.atrasado|moeda }}</td>
+              <td class="text-end fw-semibold">R$ {{item.total|moeda }}</td>
             </tr>
             {% empty %}
             <tr><td colspan="5" class="text-center text-muted py-3">Sem clientes com pagamentos no mês</td></tr>
@@ -114,13 +114,60 @@
           <td>{{ p.ordem.cliente.nome|truncatechars:36 }}</td>
           <td>{{ p.get_forma_pagamento_display }}{% if p.parcelas > 1 %} {{ p.parcelas }}x{% endif %}</td>
           <td><span class="badge badge-status-{{ p.status }}">{{ p.get_status_display }}</span></td>
-          <td class="text-end">R$ {{ p.valor|floatformat:2 }}</td>
+          <td class="text-end">R$ {{p.valor|moeda }}</td>
         </tr>
         {% empty %}
         <tr><td colspan="7" class="text-center text-muted py-3">Nenhum pagamento encontrado no mês</td></tr>
         {% endfor %}
       </tbody>
     </table>
+  </div>
+</div>
+
+<div class="row g-3 mt-1">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header bg-white"><strong>Veículos com maior faturamento</strong></div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0 align-middle">
+          <thead><tr><th>Veículo</th><th>Cliente</th><th class="text-end">OS</th><th class="text-end">Total</th></tr></thead>
+          <tbody>
+            {% for v in veiculos_ranking %}
+            <tr>
+              <td><a href="{% url 'veiculo_detalhe' v.pk %}">{{ v.placa }} - {{ v.modelo|truncatechars:24 }}</a></td>
+              <td>{{ v.cliente.nome|truncatechars:28 }}</td>
+              <td class="text-end">{{ v.qtd_ordens }}</td>
+              <td class="text-end fw-semibold">R$ {{ v.total|moeda }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-center text-muted py-3">Sem veículos faturados</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header bg-white"><strong>Clientes que mais retornam</strong></div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0 align-middle">
+          <thead><tr><th>Cliente</th><th class="text-end">Veículos</th><th class="text-end">OS</th><th class="text-end">Total</th></tr></thead>
+          <tbody>
+            {% for c in clientes_retorno %}
+            <tr>
+              <td><a href="{% url 'cliente_detalhe' c.pk %}">{{ c.codigo }} - {{ c.nome|truncatechars:34 }}</a></td>
+              <td class="text-end">{{ c.qtd_veiculos }}</td>
+              <td class="text-end">{{ c.qtd_ordens }}</td>
+              <td class="text-end fw-semibold">R$ {{ c.total|moeda }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-center text-muted py-3">Sem recorrência de clientes</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
   </div>
 </div>
 {% endblock %}

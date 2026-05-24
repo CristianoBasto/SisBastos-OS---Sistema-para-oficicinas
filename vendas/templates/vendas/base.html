@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>{% block title %}Gestão de Tornearia{% endblock %}</title>
+<title>{% block title %}SisBastos OS{% endblock %}</title>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
 <style>
@@ -38,8 +38,18 @@
   }
   .sidebar-nav .nav-link .bi { font-size: 1rem; width: 18px; }
   .sidebar-section {
-    padding: .32rem 1rem .15rem; font-size: .7rem; font-weight: 600;
-    text-transform: uppercase; color: rgba(255,255,255,.4); letter-spacing: 1px;
+    width: 100%; border: 0; background: transparent;
+    padding: .55rem 1rem .28rem; font-size: .7rem; font-weight: 700;
+    text-transform: uppercase; color: rgba(255,255,255,.48); letter-spacing: 1px;
+    display: flex; align-items: center; justify-content: space-between;
+    text-align: left;
+  }
+  .sidebar-section:hover { color: rgba(255,255,255,.72); }
+  .sidebar-section .bi-chevron-down { transition: transform .18s ease; font-size: .78rem; }
+  .sidebar-section[aria-expanded="false"] .bi-chevron-down { transform: rotate(-90deg); }
+  .sidebar-group { padding-bottom: .2rem; }
+  .sidebar-group.collapsing {
+    transition: height .18s ease;
   }
   .main-content { margin-left: var(--sidebar-w); padding: 0; min-height: 100vh; }
   .topbar {
@@ -100,78 +110,101 @@
 {% if user.is_authenticated %}
 <div class="sidebar">
   <div class="sidebar-brand">
-    <img class="sidebar-logo" src="{% static 'vendas/logo_tornearia.png' %}" alt="G2 Torneadora">
+    <img class="sidebar-logo" src="{% static 'vendas/logo_sisbastos.png' %}" alt="SisBastos OS">
   </div>
   <nav class="sidebar-nav">
-    <div class="sidebar-section">Principal</div>
-    <a href="{% url 'dashboard' %}" class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
-      <i class="bi bi-speedometer2"></i> Painel
-    </a>
+    <button class="sidebar-section" type="button" data-bs-toggle="collapse" data-bs-target="#menu-principal" aria-expanded="true" aria-controls="menu-principal">
+      <span>Principal</span><i class="bi bi-chevron-down"></i>
+    </button>
+    <div id="menu-principal" class="sidebar-group collapse show">
+      <a href="{% url 'dashboard' %}" class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+        <i class="bi bi-speedometer2"></i> Painel
+      </a>
+    </div>
 
-    <div class="sidebar-section mt-2">Cadastros</div>
-    <a href="{% url 'cliente_lista' %}" class="nav-link {% if 'cliente' in request.resolver_match.url_name %}active{% endif %}">
-      <i class="bi bi-people-fill"></i> Clientes
-    </a>
-    {% if not perfil_financeiro or perfil_gerente %}
-      <a href="{% url 'servico_lista' %}" class="nav-link {% if 'servico' in request.resolver_match.url_name %}active{% endif %}">
-        <i class="bi bi-tools"></i> Serviços/Peças
+    <button class="sidebar-section mt-2" type="button" data-bs-toggle="collapse" data-bs-target="#menu-cadastros" aria-expanded="true" aria-controls="menu-cadastros">
+      <span>Cadastros</span><i class="bi bi-chevron-down"></i>
+    </button>
+    <div id="menu-cadastros" class="sidebar-group collapse show">
+      <a href="{% url 'cliente_lista' %}" class="nav-link {% if 'cliente' in request.resolver_match.url_name %}active{% endif %}">
+        <i class="bi bi-people-fill"></i> Clientes
       </a>
-      <a href="{% url 'material_lista' %}" class="nav-link {% if 'material' in request.resolver_match.url_name %}active{% endif %}">
-        <i class="bi bi-box-seam"></i> Materiais
-        {% if estoque_alerta_qtd %}
-          <span class="stock-alert-pill ms-auto">{{ estoque_alerta_qtd }}</span>
-        {% endif %}
-      </a>
-      <a href="{% url 'indicadores_cadastros' %}" class="nav-link {% if request.resolver_match.url_name == 'indicadores_cadastros' %}active{% endif %}">
-        <i class="bi bi-boxes"></i> Indicadores
-      </a>
-    {% endif %}
+      {% if not perfil_financeiro or perfil_gerente %}
+        <a href="{% url 'veiculo_lista' %}" class="nav-link {% if 'veiculo' in request.resolver_match.url_name %}active{% endif %}">
+          <i class="bi bi-car-front"></i> Veículos
+        </a>
+        <a href="{% url 'servico_lista' %}" class="nav-link {% if 'servico' in request.resolver_match.url_name %}active{% endif %}">
+          <i class="bi bi-tools"></i> Serviços
+        </a>
+        <a href="{% url 'material_lista' %}" class="nav-link {% if 'material' in request.resolver_match.url_name %}active{% endif %}">
+          <i class="bi bi-box-seam"></i> Materiais/Peças
+          {% if estoque_alerta_qtd %}
+            <span class="stock-alert-pill ms-auto">{{ estoque_alerta_qtd }}</span>
+          {% endif %}
+        </a>
+        <a href="{% url 'indicadores_cadastros' %}" class="nav-link {% if request.resolver_match.url_name == 'indicadores_cadastros' %}active{% endif %}">
+          <i class="bi bi-boxes"></i> Indicadores
+        </a>
+      {% endif %}
+    </div>
 
-    <div class="sidebar-section mt-2">Produção</div>
-    {% if not perfil_financeiro or perfil_gerente %}
-      <a href="{% url 'ordem_nova' %}" class="nav-link {% if request.resolver_match.url_name == 'ordem_nova' %}active{% endif %}">
-        <i class="bi bi-plus-square-fill"></i> Nova OS
+    <button class="sidebar-section mt-2" type="button" data-bs-toggle="collapse" data-bs-target="#menu-producao" aria-expanded="true" aria-controls="menu-producao">
+      <span>Execução</span><i class="bi bi-chevron-down"></i>
+    </button>
+    <div id="menu-producao" class="sidebar-group collapse show">
+      {% if not perfil_financeiro or perfil_gerente %}
+        <a href="{% url 'ordem_nova' %}" class="nav-link {% if request.resolver_match.url_name == 'ordem_nova' %}active{% endif %}">
+          <i class="bi bi-plus-square-fill"></i> Nova OS
+        </a>
+      {% endif %}
+      <a href="{% url 'ordem_lista' %}" class="nav-link {% if 'ordem' in request.resolver_match.url_name %}active{% endif %}">
+        <i class="bi bi-clipboard-check"></i> Ordens
       </a>
-    {% endif %}
-    <a href="{% url 'ordem_lista' %}" class="nav-link {% if 'ordem' in request.resolver_match.url_name %}active{% endif %}">
-      <i class="bi bi-clipboard-check"></i> Ordens
-    </a>
-    {% if perfil_gerente or perfil_producao %}
-      <a href="{% url 'producao_kanban' %}" class="nav-link {% if request.resolver_match.url_name == 'producao_kanban' %}active{% endif %}">
-        <i class="bi bi-kanban"></i> Produção
-      </a>
-      <a href="{% url 'producao_relatorio' %}" class="nav-link {% if request.resolver_match.url_name == 'producao_relatorio' %}active{% endif %}">
-        <i class="bi bi-clipboard-data"></i> Produtividade
-      </a>
-    {% endif %}
+      {% if perfil_gerente or perfil_producao %}
+        <a href="{% url 'producao_kanban' %}" class="nav-link {% if request.resolver_match.url_name == 'producao_kanban' %}active{% endif %}">
+          <i class="bi bi-kanban"></i> Execução
+        </a>
+        <a href="{% url 'producao_relatorio' %}" class="nav-link {% if request.resolver_match.url_name == 'producao_relatorio' %}active{% endif %}">
+          <i class="bi bi-clipboard-data"></i> Desempenho
+        </a>
+      {% endif %}
+    </div>
 
     {% if perfil_gerente or perfil_financeiro %}
-      <div class="sidebar-section mt-2">Financeiro</div>
-      <a href="{% url 'financeiro_receber' %}" class="nav-link {% if request.resolver_match.url_name == 'financeiro_receber' %}active{% endif %}">
-        <i class="bi bi-calendar2-check"></i> Contas a Receber
-      </a>
-      <a href="{% url 'faturamento_lista' %}" class="nav-link {% if 'faturamento' in request.resolver_match.url_name %}active{% endif %}">
-        <i class="bi bi-file-earmark-text"></i> Faturamento
-      </a>
-      <a href="{% url 'pagamento_lista' %}" class="nav-link {% if request.resolver_match.url_name == 'pagamento_lista' %}active{% endif %}">
-        <i class="bi bi-receipt"></i> Pagamentos
-      </a>
-      <a href="{% url 'relatorio_tornearia' %}" class="nav-link {% if request.resolver_match.url_name == 'relatorio_tornearia' %}active{% endif %}">
-        <i class="bi bi-bar-chart-fill"></i> Relatórios
-      </a>
+      <button class="sidebar-section mt-2" type="button" data-bs-toggle="collapse" data-bs-target="#menu-financeiro" aria-expanded="true" aria-controls="menu-financeiro">
+        <span>Financeiro</span><i class="bi bi-chevron-down"></i>
+      </button>
+      <div id="menu-financeiro" class="sidebar-group collapse show">
+        <a href="{% url 'financeiro_receber' %}" class="nav-link {% if request.resolver_match.url_name == 'financeiro_receber' %}active{% endif %}">
+          <i class="bi bi-calendar2-check"></i> Contas a Receber
+        </a>
+        <a href="{% url 'faturamento_lista' %}" class="nav-link {% if 'faturamento' in request.resolver_match.url_name %}active{% endif %}">
+          <i class="bi bi-file-earmark-text"></i> Faturamento
+        </a>
+        <a href="{% url 'pagamento_lista' %}" class="nav-link {% if request.resolver_match.url_name == 'pagamento_lista' %}active{% endif %}">
+          <i class="bi bi-receipt"></i> Pagamentos
+        </a>
+        <a href="{% url 'relatorio_tornearia' %}" class="nav-link {% if request.resolver_match.url_name == 'relatorio_tornearia' %}active{% endif %}">
+          <i class="bi bi-bar-chart-fill"></i> Relatórios
+        </a>
+      </div>
     {% endif %}
 
     {% if perfil_gerente %}
-      <div class="sidebar-section mt-2">Sistema</div>
-      <a href="{% url 'usuario_lista' %}" class="nav-link {% if 'usuario' in request.resolver_match.url_name %}active{% endif %}">
-        <i class="bi bi-person-gear"></i> Usuários
-      </a>
-      <a href="/admin/" class="nav-link" target="_blank">
-        <i class="bi bi-gear-fill"></i> Admin
-      </a>
-      <a href="{% url 'backup_sistema' %}" class="nav-link {% if 'backup' in request.resolver_match.url_name or 'exportar' in request.resolver_match.url_name %}active{% endif %}">
-        <i class="bi bi-shield-check"></i> Backup
-      </a>
+      <button class="sidebar-section mt-2" type="button" data-bs-toggle="collapse" data-bs-target="#menu-sistema" aria-expanded="true" aria-controls="menu-sistema">
+        <span>Sistema</span><i class="bi bi-chevron-down"></i>
+      </button>
+      <div id="menu-sistema" class="sidebar-group collapse show">
+        <a href="{% url 'usuario_lista' %}" class="nav-link {% if 'usuario' in request.resolver_match.url_name %}active{% endif %}">
+          <i class="bi bi-person-gear"></i> Usuários
+        </a>
+        <a href="/admin/" class="nav-link" target="_blank">
+          <i class="bi bi-gear-fill"></i> Admin
+        </a>
+        <a href="{% url 'backup_sistema' %}" class="nav-link {% if 'backup' in request.resolver_match.url_name or 'exportar' in request.resolver_match.url_name %}active{% endif %}">
+          <i class="bi bi-shield-check"></i> Backup
+        </a>
+      </div>
     {% endif %}
     <a href="{% url 'logout' %}" class="nav-link">
       <i class="bi bi-box-arrow-right"></i> Sair
@@ -226,6 +259,25 @@
 {% endif %}
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  document.querySelectorAll('.sidebar-group').forEach((grupo) => {
+    const chave = `menu:${grupo.id}`;
+    const botao = document.querySelector(`[data-bs-target="#${grupo.id}"]`);
+    const possuiAtivo = !!grupo.querySelector('.nav-link.active');
+    const estadoSalvo = localStorage.getItem(chave);
+
+    if (estadoSalvo === 'fechado' && !possuiAtivo) {
+      grupo.classList.remove('show');
+      botao?.setAttribute('aria-expanded', 'false');
+    } else {
+      grupo.classList.add('show');
+      botao?.setAttribute('aria-expanded', 'true');
+    }
+
+    grupo.addEventListener('shown.bs.collapse', () => localStorage.setItem(chave, 'aberto'));
+    grupo.addEventListener('hidden.bs.collapse', () => localStorage.setItem(chave, 'fechado'));
+  });
+</script>
 {% block extra_js %}{% endblock %}
 </body>
 </html>

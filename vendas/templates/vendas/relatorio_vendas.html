@@ -8,7 +8,7 @@
   <div class="col-md-4">
     <div class="stat-card">
       <div class="stat-label">Total Arrecadado</div>
-      <div class="stat-value">R$ {{ totais.total_geral|default:"0.00"|floatformat:2 }}</div>
+      <div class="stat-value">R$ {{totais.total_geral|moeda }}</div>
     </div>
   </div>
   <div class="col-md-4">
@@ -49,7 +49,7 @@
               <td class="fw-semibold">{{ p.produto__nome }}</td>
               <td class="small text-muted">{{ p.produto__categoria__nome }}</td>
               <td class="text-end">{{ p.total_quantidade|floatformat:0 }}</td>
-              <td class="text-end fw-semibold text-success">R$ {{ p.total_receita|floatformat:2 }}</td>
+              <td class="text-end fw-semibold text-success">R$ {{p.total_receita|moeda }}</td>
             </tr>
             {% empty %}
             <tr><td colspan="5" class="text-center text-muted py-3">Nenhuma venda registrada</td></tr>
@@ -80,7 +80,7 @@
               </td>
               <td><a href="{% url 'comprador_detalhe' c.id %}" class="fw-semibold text-decoration-none">{{ c.nome }}</a></td>
               <td class="text-end">{{ c.qtd_compras }}</td>
-              <td class="text-end fw-semibold text-primary">R$ {{ c.total_gasto|floatformat:2 }}</td>
+              <td class="text-end fw-semibold text-primary">R$ {{c.total_gasto|moeda }}</td>
             </tr>
             {% empty %}
             <tr><td colspan="4" class="text-center text-muted py-3">Nenhuma venda registrada</td></tr>
@@ -105,7 +105,7 @@
             <tr>
               <td class="fw-semibold">{{ pp.forma_pagamento__nome }}</td>
               <td class="text-end">{{ pp.qtd }}</td>
-              <td class="text-end fw-bold">R$ {{ pp.total|floatformat:2 }}</td>
+              <td class="text-end fw-bold">R$ {{pp.total|moeda }}</td>
               <td style="width:200px;">
                 {% if totais.total_geral %}
                 {% widthratio pp.total totais.total_geral 100 as pct %}

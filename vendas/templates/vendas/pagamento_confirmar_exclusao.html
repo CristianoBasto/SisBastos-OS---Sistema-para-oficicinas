@@ -12,7 +12,7 @@
       <div><strong>Cliente:</strong> {{ pagamento.ordem.cliente.nome }}</div>
       <div><strong>Forma:</strong> {{ pagamento.get_forma_pagamento_display }}{% if pagamento.parcelas %} - {{ pagamento.parcelas }}x{% endif %}</div>
       <div><strong>Status:</strong> {{ pagamento.get_status_display }}</div>
-      <div><strong>Valor:</strong> R$ {{ pagamento.valor|floatformat:2 }}</div>
+      <div><strong>Valor:</strong> R$ {{pagamento.valor|moeda }}</div>
     </div>
   </div>
   <div class="card-footer bg-white d-flex gap-2 justify-content-end">

@@ -22,7 +22,7 @@
           <input class="form-control" value="#{{ obj.ordem.numero }} - {{ obj.ordem.cliente.nome }}" disabled>
         {% else %}
           <select class="form-select" name="ordem" required>
-            {% for o in ordens %}<option value="{{ o.pk }}" data-valor="{{ o.saldo_pendente|floatformat:2 }}" {% if ordem_inicial.pk == o.pk %}selected{% endif %}>#{{ o.numero }} - {{ o.cliente.nome }} - R$ {{ o.saldo_pendente|floatformat:2 }} pendente</option>{% endfor %}
+            {% for o in ordens %}<option value="{{ o.pk }}" data-valor="{{ o.saldo_pendente|floatformat:2 }}" {% if ordem_inicial.pk == o.pk %}selected{% endif %}>#{{ o.numero }} - {{ o.cliente.nome }} - R$ {{o.saldo_pendente|moeda }} pendente</option>{% endfor %}
           </select>
           {% if not ordens %}
           <div class="form-text text-warning">Nenhuma ordem finalizada ou entregue disponível para pagamento.</div>
@@ -30,7 +30,7 @@
         {% endif %}
       </div>
       <div class="col-md-3"><label class="form-label">Data</label><input type="date" class="form-control" name="data_pagamento" value="{% if obj %}{{ obj.data_pagamento|date:'Y-m-d' }}{% else %}{{ hoje|date:'Y-m-d' }}{% endif %}"></div>
-      <div class="col-md-3"><label class="form-label">Vencimento</label><input type="date" class="form-control" name="data_vencimento" value="{{ obj.data_vencimento|date:'Y-m-d' }}"></div>
+      <div class="col-md-3" id="vencimento-geral-campo"><label class="form-label">Vencimento</label><input type="date" class="form-control" name="data_vencimento" value="{{ obj.data_vencimento|date:'Y-m-d' }}"></div>
       <div class="col-md-3">
         <label class="form-label">Valor</label>
         <input class="form-control" name="valor" value="{% if obj %}{{ obj.valor|floatformat:2 }}{% elif pagamento_inicial.valor %}{{ pagamento_inicial.valor|floatformat:2 }}{% elif ordem_inicial %}{{ ordem_inicial.saldo_pendente|floatformat:2 }}{% endif %}" required>
@@ -47,7 +47,25 @@
           {% for n in parcelas_opcoes %}<option value="{{ n }}" {% if obj.parcelas == n or not obj and pagamento_inicial.parcelas == n %}selected{% endif %}>{{ n }}x</option>{% endfor %}
         </select>
       </div>
-      <div class="col-md-4"><label class="form-label">Status</label><select class="form-select" name="status">{% for v,l in status_choices %}<option value="{{ v }}" {% if obj.status == v or not obj and v == 'PAGO' %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-md-4"><label class="form-label">Status</label><select class="form-select" name="status">{% for v,l in status_choices %}<option value="{{ v }}" {% if obj.status == v or not obj and boleto_parcelado and v == 'PENDENTE' or not obj and not boleto_parcelado and v == 'PAGO' %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      {% if not obj %}
+      <div class="col-12" id="parcelas-boleto-campo" style="display:none;">
+        <div class="card border">
+          <div class="card-header bg-white"><strong>Vencimentos das parcelas do boleto</strong></div>
+          <div class="card-body">
+            <div class="row g-3">
+              {% for vencimento in parcelas_vencimentos %}
+              <div class="col-md-4 parcela-boleto" data-parcela="{{ forloop.counter }}">
+                <label class="form-label">Parcela {{ forloop.counter }}</label>
+                <input type="date" class="form-control" name="parcela_vencimento_{{ forloop.counter }}" value="{{ vencimento|date:'Y-m-d' }}">
+              </div>
+              {% endfor %}
+            </div>
+            <div class="form-text mt-2">Será gerado um pagamento separado para cada parcela do boleto.</div>
+          </div>
+        </div>
+      </div>
+      {% endif %}
       <div class="col-md-4"><label class="form-label">Comprovante</label><input type="file" class="form-control" name="comprovante">{% if obj.comprovante %}<div class="form-text"><a href="{{ obj.comprovante.url }}" target="_blank">Abrir comprovante atual</a></div>{% endif %}</div>
       <div class="col-12"><hr><strong>Nota fiscal</strong></div>
       <div class="col-md-3 d-flex align-items-end">
@@ -76,18 +94,32 @@
   const forma = document.getElementById('forma-pagamento');
   const parcelasCampo = document.getElementById('parcelas-campo');
   const parcelas = document.getElementById('parcelas');
+  const vencimentoGeralCampo = document.getElementById('vencimento-geral-campo');
+  const parcelasBoletoCampo = document.getElementById('parcelas-boleto-campo');
+  const parcelasBoleto = Array.from(document.querySelectorAll('.parcela-boleto'));
   const ordemSelect = document.querySelector('select[name="ordem"]');
   const valorInput = document.querySelector('input[name="valor"]');
 
   function atualizarParcelas() {
     const parcelavel = forma.value === 'CARTAO' || forma.value === 'BOLETO';
+    const boletoParcelado = forma.value === 'BOLETO' && Number(parcelas.value || 1) > 1;
     parcelasCampo.style.display = parcelavel ? '' : 'none';
     if (!parcelavel) {
       parcelas.value = '1';
     }
+    if (parcelasBoletoCampo) {
+      parcelasBoletoCampo.style.display = boletoParcelado ? '' : 'none';
+      parcelasBoleto.forEach((campo) => {
+        campo.style.display = Number(campo.dataset.parcela) <= Number(parcelas.value || 1) ? '' : 'none';
+      });
+    }
+    if (vencimentoGeralCampo) {
+      vencimentoGeralCampo.style.display = boletoParcelado ? 'none' : '';
+    }
   }
 
   forma.addEventListener('change', atualizarParcelas);
+  parcelas.addEventListener('change', atualizarParcelas);
   atualizarParcelas();
 
   function preencherValorDaOrdem() {

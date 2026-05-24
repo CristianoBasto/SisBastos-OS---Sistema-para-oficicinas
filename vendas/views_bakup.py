@@ -10,7 +10,7 @@ from django.views.decorators.http import require_GET, require_POST
 from django.utils import timezone
 from django.core.files.base import ContentFile
 from django.core.paginator import Paginator
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_DOWN
 from functools import wraps
 from urllib.parse import quote
 from datetime import date, timedelta
@@ -26,7 +26,7 @@ import urllib.request
 from .models import (
     Comprador, Produto, Categoria, EntradaEstoque,
     Venda, ItemVenda, FormaPagamento,
-    Cliente, ServicoPeca, Material, MovimentacaoMaterial,
+    Cliente, Veiculo, ServicoPeca, Material, MovimentacaoMaterial,
     OrdemServico, OrdemServicoItem, OrdemServicoMaterial, Pagamento, OrdemFaturamento, RegistroAtividade
 )
 
@@ -35,7 +35,8 @@ from .models import (
 
 PERFIL_GERENTE = 'Gerente'
 PERFIL_FINANCEIRO = 'Financeiro'
-PERFIL_PRODUCAO = 'Produção'
+PERFIL_PRODUCAO = 'Mecânico'
+STATUS_FATURAMENTO_OS = ['APROVADO', 'AGUARDANDO_MATERIAL', 'PRODUCAO', 'FINALIZADO', 'ENTREGUE']
 
 
 def usuario_tem_perfil(user, *perfis):
@@ -565,7 +566,7 @@ def relatorio_vendas(request):
     })
 
 
-# ─── Gestão de Tornearia ────────────────────────────────────────────────────
+# ─── SisBastos OS ───────────────────────────────────────────────────────────
 
 def _decimal_post(request, campo, padrao='0'):
     valor = request.POST.get(campo, padrao) or padrao
@@ -602,7 +603,8 @@ def dashboard(request):
     faturamento_mes = OrdemServico.objects.filter(
         data_abertura__month=mes_atual,
         data_abertura__year=ano_atual,
-    ).exclude(status='CANCELADO').aggregate(total=Sum('valor_total'), qtd=Count('id'))
+        status__in=STATUS_FATURAMENTO_OS,
+    ).aggregate(total=Sum('valor_total'), qtd=Count('id'))
     recebido_mes = Pagamento.objects.filter(
         data_pagamento__month=mes_atual,
         data_pagamento__year=ano_atual,
@@ -624,6 +626,7 @@ def dashboard(request):
         'pagamentos_atrasados': pagamentos_atrasados,
         'total_a_receber': total_a_receber,
         'total_clientes': Cliente.objects.filter(ativo=True).count(),
+        'total_veiculos': Veiculo.objects.filter(ativo=True).count(),
         'total_servicos': ServicoPeca.objects.filter(ativo=True).count(),
         'total_materiais': Material.objects.filter(ativo=True).count(),
         'proximas_ordens': ordens_abertas.select_related('cliente', 'servico').order_by('prazo_entrega', '-data_abertura')[:8],
@@ -645,12 +648,51 @@ def cliente_lista(request):
     return render(request, 'vendas/cliente_lista.html', {'page': page, 'q': q})
 
 
+def _limpar_documento_cliente(documento):
+    return Cliente.limpar_documento(documento)
+
+
+def _cliente_documento_duplicado(documento, cliente_id=None):
+    documento_limpo = _limpar_documento_cliente(documento)
+    if not documento_limpo:
+        return None
+    clientes = Cliente.objects.exclude(documento='').only('id', 'codigo', 'nome', 'documento')
+    if cliente_id:
+        clientes = clientes.exclude(pk=cliente_id)
+    for cliente in clientes:
+        if _limpar_documento_cliente(cliente.documento) == documento_limpo:
+            return cliente
+    return None
+
+
+def _erro_documento_cliente(documento):
+    return Cliente.validar_documento(documento)
+
+
+def _identificacao_cliente_alterada(cliente, nome, documento):
+    nome_alterado = (cliente.nome or '').strip() != (nome or '').strip()
+    documento_alterado = Cliente.limpar_documento(cliente.documento) != Cliente.limpar_documento(documento)
+    return nome_alterado or documento_alterado
+
+
 @login_required
 def cliente_novo(request):
     if request.method == 'POST':
+        documento = _limpar_documento_cliente(request.POST.get('documento', ''))
+        erro_documento = _erro_documento_cliente(documento)
+        if erro_documento:
+            messages.error(request, erro_documento)
+            return render(request, 'vendas/cliente_form.html', {'titulo': 'Novo Cliente', 'obj': request.POST})
+        cliente_existente = _cliente_documento_duplicado(documento)
+        if cliente_existente:
+            messages.error(
+                request,
+                f'Este CPF/CNPJ já está cadastrado para o cliente #{cliente_existente.codigo} - {cliente_existente.nome}.'
+            )
+            return render(request, 'vendas/cliente_form.html', {'titulo': 'Novo Cliente', 'obj': request.POST})
         cliente = Cliente.objects.create(
             nome=request.POST['nome'],
-            documento=request.POST.get('documento', ''),
+            documento=documento,
             responsavel=request.POST.get('responsavel', ''),
             telefone=request.POST.get('telefone', ''),
             email=request.POST.get('email', ''),
@@ -666,9 +708,58 @@ def cliente_novo(request):
 @login_required
 def cliente_editar(request, pk):
     cliente = get_object_or_404(Cliente, pk=pk)
+    bloquear_identificacao = cliente.tem_vinculo_operacional()
     if request.method == 'POST':
+        documento = _limpar_documento_cliente(request.POST.get('documento', ''))
+        if bloquear_identificacao and _identificacao_cliente_alterada(cliente, request.POST.get('nome', ''), documento):
+            messages.error(
+                request,
+                'Este cliente possui ordem de serviço ou pagamento vinculado. Nome e CPF/CNPJ não podem ser alterados.'
+            )
+            return render(request, 'vendas/cliente_form.html', {
+                'titulo': 'Editar Cliente',
+                'obj': cliente,
+                'bloquear_identificacao': bloquear_identificacao,
+            })
+        erro_documento = _erro_documento_cliente(documento)
+        if erro_documento:
+            messages.error(request, erro_documento)
+            cliente.nome = request.POST.get('nome', cliente.nome)
+            cliente.documento = documento
+            cliente.responsavel = request.POST.get('responsavel', cliente.responsavel)
+            cliente.telefone = request.POST.get('telefone', cliente.telefone)
+            cliente.email = request.POST.get('email', cliente.email)
+            cliente.endereco = request.POST.get('endereco', cliente.endereco)
+            cliente.cidade = request.POST.get('cidade', cliente.cidade)
+            cliente.observacoes = request.POST.get('observacoes', cliente.observacoes)
+            cliente.ativo = request.POST.get('ativo') == 'on'
+            return render(request, 'vendas/cliente_form.html', {
+                'titulo': 'Editar Cliente',
+                'obj': cliente,
+                'bloquear_identificacao': bloquear_identificacao,
+            })
+        cliente_existente = _cliente_documento_duplicado(documento, cliente_id=cliente.pk)
+        if cliente_existente:
+            messages.error(
+                request,
+                f'Este CPF/CNPJ já está cadastrado para o cliente #{cliente_existente.codigo} - {cliente_existente.nome}.'
+            )
+            cliente.nome = request.POST.get('nome', cliente.nome)
+            cliente.documento = documento
+            cliente.responsavel = request.POST.get('responsavel', cliente.responsavel)
+            cliente.telefone = request.POST.get('telefone', cliente.telefone)
+            cliente.email = request.POST.get('email', cliente.email)
+            cliente.endereco = request.POST.get('endereco', cliente.endereco)
+            cliente.cidade = request.POST.get('cidade', cliente.cidade)
+            cliente.observacoes = request.POST.get('observacoes', cliente.observacoes)
+            cliente.ativo = request.POST.get('ativo') == 'on'
+            return render(request, 'vendas/cliente_form.html', {
+                'titulo': 'Editar Cliente',
+                'obj': cliente,
+                'bloquear_identificacao': bloquear_identificacao,
+            })
         cliente.nome = request.POST['nome']
-        cliente.documento = request.POST.get('documento', '')
+        cliente.documento = documento
         cliente.responsavel = request.POST.get('responsavel', '')
         cliente.telefone = request.POST.get('telefone', '')
         cliente.email = request.POST.get('email', '')
@@ -679,7 +770,11 @@ def cliente_editar(request, pk):
         cliente.save()
         messages.success(request, 'Cliente atualizado com sucesso!')
         return redirect('cliente_detalhe', pk=cliente.pk)
-    return render(request, 'vendas/cliente_form.html', {'titulo': 'Editar Cliente', 'obj': cliente})
+    return render(request, 'vendas/cliente_form.html', {
+        'titulo': 'Editar Cliente',
+        'obj': cliente,
+        'bloquear_identificacao': bloquear_identificacao,
+    })
 
 
 @login_required
@@ -691,7 +786,7 @@ def api_cnpj(request, cnpj):
 
     url = f'https://brasilapi.com.br/api/cnpj/v1/{cnpj_limpo}'
     try:
-        req = urllib.request.Request(url, headers={'User-Agent': 'gerenciamento-tornearia'})
+        req = urllib.request.Request(url, headers={'User-Agent': 'sisbastos-os'})
         with urllib.request.urlopen(req, timeout=8) as response:
             data = json.loads(response.read().decode('utf-8'))
     except urllib.error.HTTPError as exc:
@@ -723,9 +818,92 @@ def api_cnpj(request, cnpj):
 @login_required
 def cliente_detalhe(request, pk):
     cliente = get_object_or_404(Cliente, pk=pk)
-    ordens = cliente.ordens.select_related('servico').order_by('-data_abertura')
+    ordens = cliente.ordens.select_related('veiculo', 'servico').order_by('-data_abertura')
     pagamentos = Pagamento.objects.filter(ordem__cliente=cliente).select_related('ordem')[:20]
-    return render(request, 'vendas/cliente_detalhe.html', {'cliente': cliente, 'ordens': ordens, 'pagamentos': pagamentos})
+    veiculos = cliente.veiculos.order_by('-ativo', 'placa')
+    return render(request, 'vendas/cliente_detalhe.html', {
+        'cliente': cliente,
+        'ordens': ordens,
+        'pagamentos': pagamentos,
+        'veiculos': veiculos,
+    })
+
+
+@login_required
+def veiculo_lista(request):
+    q = request.GET.get('q', '')
+    veiculos = Veiculo.objects.select_related('cliente')
+    if q:
+        veiculos = veiculos.filter(
+            Q(placa__icontains=q)
+            | Q(modelo__icontains=q)
+            | Q(marca__icontains=q)
+            | Q(cliente__nome__icontains=q)
+        )
+    page = Paginator(veiculos, 20).get_page(request.GET.get('page'))
+    return render(request, 'vendas/veiculo_lista.html', {'page': page, 'q': q})
+
+
+@login_required
+def veiculo_detalhe(request, pk):
+    veiculo = get_object_or_404(Veiculo.objects.select_related('cliente'), pk=pk)
+    ordens = veiculo.ordens.select_related('cliente', 'servico').order_by('-data_abertura')
+    servicos = OrdemServicoItem.objects.filter(ordem__veiculo=veiculo).values(
+        'servico__nome'
+    ).annotate(qtd=Count('id'), total=Sum('subtotal')).order_by('-qtd')[:10]
+    return render(request, 'vendas/veiculo_detalhe.html', {
+        'veiculo': veiculo,
+        'ordens': ordens,
+        'servicos': servicos,
+    })
+
+
+@exigir_perfil(PERFIL_GERENTE, PERFIL_PRODUCAO)
+def veiculo_novo(request):
+    clientes = Cliente.objects.filter(ativo=True).order_by('nome')
+    if request.method == 'POST':
+        veiculo = Veiculo.objects.create(
+            cliente_id=request.POST.get('cliente'),
+            placa=request.POST.get('placa', ''),
+            marca=request.POST.get('marca', ''),
+            modelo=request.POST.get('modelo', ''),
+            ano=request.POST.get('ano') or None,
+            cor=request.POST.get('cor', ''),
+            chassi=request.POST.get('chassi', ''),
+            quilometragem=request.POST.get('quilometragem') or None,
+            observacoes=request.POST.get('observacoes', ''),
+        )
+        messages.success(request, f'Veículo {veiculo.placa} cadastrado com sucesso!')
+        return redirect('veiculo_lista')
+    return render(request, 'vendas/veiculo_form.html', {
+        'titulo': 'Novo Veículo',
+        'clientes': clientes,
+    })
+
+
+@exigir_perfil(PERFIL_GERENTE, PERFIL_PRODUCAO)
+def veiculo_editar(request, pk):
+    veiculo = get_object_or_404(Veiculo, pk=pk)
+    clientes = Cliente.objects.filter(ativo=True).order_by('nome')
+    if request.method == 'POST':
+        veiculo.cliente_id = request.POST.get('cliente')
+        veiculo.placa = request.POST.get('placa', '')
+        veiculo.marca = request.POST.get('marca', '')
+        veiculo.modelo = request.POST.get('modelo', '')
+        veiculo.ano = request.POST.get('ano') or None
+        veiculo.cor = request.POST.get('cor', '')
+        veiculo.chassi = request.POST.get('chassi', '')
+        veiculo.quilometragem = request.POST.get('quilometragem') or None
+        veiculo.observacoes = request.POST.get('observacoes', '')
+        veiculo.ativo = request.POST.get('ativo') == 'on'
+        veiculo.save()
+        messages.success(request, f'Veículo {veiculo.placa} atualizado com sucesso!')
+        return redirect('veiculo_lista')
+    return render(request, 'vendas/veiculo_form.html', {
+        'titulo': 'Editar Veículo',
+        'obj': veiculo,
+        'clientes': clientes,
+    })
 
 
 @login_required
@@ -743,13 +921,14 @@ def servico_novo(request):
     if request.method == 'POST':
         servico = ServicoPeca.objects.create(
             nome=request.POST['nome'],
+            categoria=request.POST.get('categoria', 'OUTROS'),
             descricao=request.POST.get('descricao', ''),
             valor_base=_decimal_post(request, 'valor_base'),
             tempo_estimado_horas=_decimal_post(request, 'tempo_estimado_horas'),
         )
-        messages.success(request, f'Serviço/peça {servico.nome} cadastrado com sucesso!')
+        messages.success(request, f'Serviço {servico.nome} cadastrado com sucesso!')
         return redirect('servico_lista')
-    return render(request, 'vendas/servico_form.html', {'titulo': 'Novo Serviço/Peça'})
+    return render(request, 'vendas/servico_form.html', {'titulo': 'Novo Serviço', 'categoria_choices': ServicoPeca.CATEGORIA_CHOICES})
 
 
 @exigir_perfil(PERFIL_GERENTE, PERFIL_PRODUCAO)
@@ -757,14 +936,15 @@ def servico_editar(request, pk):
     servico = get_object_or_404(ServicoPeca, pk=pk)
     if request.method == 'POST':
         servico.nome = request.POST['nome']
+        servico.categoria = request.POST.get('categoria', 'OUTROS')
         servico.descricao = request.POST.get('descricao', '')
         servico.valor_base = _decimal_post(request, 'valor_base')
         servico.tempo_estimado_horas = _decimal_post(request, 'tempo_estimado_horas')
         servico.ativo = request.POST.get('ativo') == 'on'
         servico.save()
-        messages.success(request, 'Serviço/peça atualizado com sucesso!')
+        messages.success(request, 'Serviço atualizado com sucesso!')
         return redirect('servico_lista')
-    return render(request, 'vendas/servico_form.html', {'titulo': 'Editar Serviço/Peça', 'obj': servico})
+    return render(request, 'vendas/servico_form.html', {'titulo': 'Editar Serviço', 'obj': servico, 'categoria_choices': ServicoPeca.CATEGORIA_CHOICES})
 
 
 @login_required
@@ -791,9 +971,9 @@ def material_novo(request):
             estoque_minimo=_decimal_post(request, 'estoque_minimo'),
             valor_unitario=_decimal_post(request, 'valor_unitario'),
         )
-        messages.success(request, f'Material {material.nome} cadastrado com sucesso!')
+        messages.success(request, f'Material/peça {material.nome} cadastrado com sucesso!')
         return redirect('material_lista')
-    return render(request, 'vendas/material_form.html', {'titulo': 'Novo Material', 'unidade_choices': Material.UNIDADE_CHOICES})
+    return render(request, 'vendas/material_form.html', {'titulo': 'Novo Material/Peça', 'unidade_choices': Material.UNIDADE_CHOICES})
 
 
 @exigir_perfil(PERFIL_GERENTE, PERFIL_PRODUCAO)
@@ -811,9 +991,9 @@ def material_editar(request, pk):
         material.valor_unitario = _decimal_post(request, 'valor_unitario')
         material.ativo = request.POST.get('ativo') == 'on'
         material.save()
-        messages.success(request, 'Material atualizado com sucesso!')
+        messages.success(request, 'Material/peça atualizado com sucesso!')
         return redirect('material_lista')
-    return render(request, 'vendas/material_form.html', {'titulo': 'Editar Material', 'obj': material, 'unidade_choices': Material.UNIDADE_CHOICES})
+    return render(request, 'vendas/material_form.html', {'titulo': 'Editar Material/Peça', 'obj': material, 'unidade_choices': Material.UNIDADE_CHOICES})
 
 
 @exigir_perfil(PERFIL_GERENTE, PERFIL_PRODUCAO)
@@ -1030,7 +1210,7 @@ def producao_kanban(request):
     colunas = [
         ('APROVADO', 'Aprovado'),
         ('AGUARDANDO_MATERIAL', 'Aguardando material'),
-        ('PRODUCAO', 'Em produção'),
+        ('PRODUCAO', 'Em execução'),
         ('FINALIZADO', 'Finalizado'),
     ]
     colunas_data = []
@@ -1038,13 +1218,13 @@ def producao_kanban(request):
         colunas_data.append({
             'status': status,
             'label': label,
-            'ordens': OrdemServico.objects.filter(status=status).select_related('cliente', 'servico').order_by('prazo_entrega', '-data_abertura'),
+            'ordens': OrdemServico.objects.filter(status=status).select_related('cliente', 'veiculo', 'servico').order_by('prazo_entrega', '-data_abertura'),
         })
     return render(request, 'vendas/producao_kanban.html', {
         'colunas': colunas_data,
         'prioridades_dia': OrdemServico.objects.filter(
             Q(prioridade__in=['URGENTE', 'ALTA']) | Q(prazo_entrega__lte=hoje)
-        ).exclude(status__in=['FINALIZADO', 'ENTREGUE', 'CANCELADO']).select_related('cliente', 'servico').order_by('prazo_entrega', 'prioridade')[:8],
+        ).exclude(status__in=['FINALIZADO', 'ENTREGUE', 'CANCELADO']).select_related('cliente', 'veiculo', 'servico').order_by('prazo_entrega', 'prioridade')[:8],
         'status_choices': OrdemServico.STATUS_CHOICES,
     })
 
@@ -1261,15 +1441,14 @@ def _status_baixa_material(status):
     return status in ['PRODUCAO', 'FINALIZADO', 'ENTREGUE']
 
 
-def _aplicar_campos_producao(request, ordem):
-    ordem.checklist_material_separado = request.POST.get('checklist_material_separado') == 'on'
-    ordem.checklist_peca_medida = request.POST.get('checklist_peca_medida') == 'on'
-    ordem.checklist_servico_iniciado = request.POST.get('checklist_servico_iniciado') == 'on'
-    ordem.checklist_conferencia_final = request.POST.get('checklist_conferencia_final') == 'on'
-    ordem.checklist_pronto_entrega = request.POST.get('checklist_pronto_entrega') == 'on'
-    ordem.observacao_interna = request.POST.get('observacao_interna', '')
-    if request.FILES.get('foto_peca'):
-        ordem.foto_peca = request.FILES['foto_peca']
+def _dividir_valor_parcelas(valor, parcelas):
+    centavos = Decimal('0.01')
+    valor_base = (valor / Decimal(parcelas)).quantize(centavos, rounding=ROUND_DOWN)
+    valores = [valor_base for _ in range(parcelas)]
+    diferenca = valor - sum(valores, Decimal('0.00'))
+    if diferenca:
+        valores[-1] += diferenca
+    return valores
 
 
 def _baixar_materiais_ordem(ordem, usuario=None):
@@ -1352,13 +1531,14 @@ def _validar_desconto_ordem(request, servico_padrao):
     if usuario_tem_perfil(request.user, PERFIL_PRODUCAO) and not usuario_tem_perfil(request.user, PERFIL_GERENTE):
         limite = base * Decimal('0.03')
         if desconto > limite:
-            return False, 'Usuário de Produção pode conceder desconto máximo de 3% no orçamento.'
+            return False, 'Usuário de execução pode conceder desconto máximo de 3% no orçamento.'
     return True, ''
 
 
 @exigir_perfil(PERFIL_GERENTE, PERFIL_PRODUCAO)
 def ordem_nova(request):
     clientes = Cliente.objects.filter(ativo=True).order_by('nome')
+    veiculos = Veiculo.objects.filter(ativo=True).select_related('cliente').order_by('placa')
     servicos = ServicoPeca.objects.filter(ativo=True).order_by('nome')
     materiais = Material.objects.filter(ativo=True).order_by('nome')
     if request.method == 'POST':
@@ -1366,8 +1546,13 @@ def ordem_nova(request):
         if not cliente_id:
             messages.error(request, 'Selecione um cliente válido para a ordem de serviço.')
             return redirect('ordem_nova')
-        if not request.POST.get('titulo', '').strip():
+        titulo_ordem = request.POST.get('titulo', '').strip().upper()
+        if not titulo_ordem:
             messages.error(request, 'Informe a descrição do serviço principal.')
+            return redirect('ordem_nova')
+        veiculo_id = request.POST.get('veiculo') or None
+        if veiculo_id and not Veiculo.objects.filter(pk=veiculo_id, cliente_id=cliente_id, ativo=True).exists():
+            messages.error(request, 'Selecione um veículo válido para o cliente informado.')
             return redirect('ordem_nova')
 
         servico_padrao = _servico_padrao_post(request)
@@ -1392,13 +1577,24 @@ def ordem_nova(request):
         ordem = OrdemServico(
             numero=OrdemServico.gerar_numero(),
             cliente_id=cliente_id,
+            veiculo_id=veiculo_id,
             servico=servico_padrao,
-            titulo=request.POST.get('titulo', '').strip(),
+            titulo=titulo_ordem,
             status=status_ordem,
             prioridade=request.POST.get('prioridade', 'NORMAL'),
             prazo_entrega=request.POST.get('prazo_entrega') or None,
-            medidas=request.POST.get('medidas', ''),
-            observacoes_tecnicas=request.POST.get('observacoes_tecnicas', ''),
+            medidas='',
+            observacoes_tecnicas='',
+            diagnostico=request.POST.get('diagnostico', ''),
+            km_entrada=request.POST.get('km_entrada') or None,
+            checklist_oleo=request.POST.get('checklist_oleo') == 'on',
+            checklist_pneus=request.POST.get('checklist_pneus') == 'on',
+            checklist_freios=request.POST.get('checklist_freios') == 'on',
+            checklist_suspensao=request.POST.get('checklist_suspensao') == 'on',
+            checklist_bateria=request.POST.get('checklist_bateria') == 'on',
+            checklist_luzes=request.POST.get('checklist_luzes') == 'on',
+            checklist_arrefecimento=request.POST.get('checklist_arrefecimento') == 'on',
+            checklist_entrada_saida=request.POST.get('checklist_entrada_saida') == 'on',
             custo_material=_valor_materiais_post(request),
             custo_mao_obra=Decimal('0.00'),
             custo_terceiros=_decimal_post(request, 'custo_terceiros'),
@@ -1408,9 +1604,6 @@ def ordem_nova(request):
             parcelas_orcamento=parcelas_orcamento,
             usuario=request.user,
         )
-        if request.FILES.get('desenho_referencia'):
-            ordem.desenho_referencia = request.FILES['desenho_referencia']
-        _aplicar_campos_producao(request, ordem)
         ordem.save()
         _salvar_itens_ordem(request, ordem)
         faltantes = _aplicar_fluxo_producao(ordem, usuario=request.user)
@@ -1423,6 +1616,7 @@ def ordem_nova(request):
     return render(request, 'vendas/ordem_form.html', {
         'titulo': 'Nova Ordem de Serviço',
         'clientes': clientes,
+        'veiculos': veiculos,
         'servicos': servicos,
         'materiais': materiais,
         'status_choices': OrdemServico.STATUS_CHOICES,
@@ -1440,6 +1634,7 @@ def ordem_editar(request, pk):
         return redirect('ordem_detalhe', pk=ordem.pk)
 
     clientes = Cliente.objects.filter(ativo=True).order_by('nome')
+    veiculos = Veiculo.objects.filter(ativo=True).select_related('cliente').order_by('placa')
     servicos = ServicoPeca.objects.filter(ativo=True).order_by('nome')
     materiais = Material.objects.filter(ativo=True).order_by('nome')
     if request.method == 'POST':
@@ -1448,8 +1643,13 @@ def ordem_editar(request, pk):
         if not cliente_id:
             messages.error(request, 'Selecione um cliente válido para a ordem de serviço.')
             return redirect('ordem_editar', pk=ordem.pk)
-        if not request.POST.get('titulo', '').strip():
+        titulo_ordem = request.POST.get('titulo', '').strip().upper()
+        if not titulo_ordem:
             messages.error(request, 'Informe a descrição do serviço principal.')
+            return redirect('ordem_editar', pk=ordem.pk)
+        veiculo_id = request.POST.get('veiculo') or None
+        if veiculo_id and not Veiculo.objects.filter(pk=veiculo_id, cliente_id=cliente_id, ativo=True).exists():
+            messages.error(request, 'Selecione um veículo válido para o cliente informado.')
             return redirect('ordem_editar', pk=ordem.pk)
 
         servico_padrao = _servico_padrao_post(request)
@@ -1472,13 +1672,24 @@ def ordem_editar(request, pk):
                 return redirect('ordem_editar', pk=ordem.pk)
 
         ordem.cliente_id = cliente_id
+        ordem.veiculo_id = veiculo_id
         ordem.servico = servico_padrao
-        ordem.titulo = request.POST.get('titulo', '').strip()
+        ordem.titulo = titulo_ordem
         ordem.status = status_ordem
         ordem.prioridade = request.POST.get('prioridade', 'NORMAL')
         ordem.prazo_entrega = request.POST.get('prazo_entrega') or None
-        ordem.medidas = request.POST.get('medidas', '')
-        ordem.observacoes_tecnicas = request.POST.get('observacoes_tecnicas', '')
+        ordem.medidas = ''
+        ordem.observacoes_tecnicas = ''
+        ordem.diagnostico = request.POST.get('diagnostico', '')
+        ordem.km_entrada = request.POST.get('km_entrada') or None
+        ordem.checklist_oleo = request.POST.get('checklist_oleo') == 'on'
+        ordem.checklist_pneus = request.POST.get('checklist_pneus') == 'on'
+        ordem.checklist_freios = request.POST.get('checklist_freios') == 'on'
+        ordem.checklist_suspensao = request.POST.get('checklist_suspensao') == 'on'
+        ordem.checklist_bateria = request.POST.get('checklist_bateria') == 'on'
+        ordem.checklist_luzes = request.POST.get('checklist_luzes') == 'on'
+        ordem.checklist_arrefecimento = request.POST.get('checklist_arrefecimento') == 'on'
+        ordem.checklist_entrada_saida = request.POST.get('checklist_entrada_saida') == 'on'
         ordem.custo_material = _valor_materiais_post(request)
         ordem.custo_mao_obra = Decimal('0.00')
         ordem.custo_terceiros = _decimal_post(request, 'custo_terceiros')
@@ -1486,9 +1697,6 @@ def ordem_editar(request, pk):
         ordem.desconto = _decimal_post(request, 'desconto')
         ordem.forma_pagamento_orcamento = forma_orcamento
         ordem.parcelas_orcamento = parcelas_orcamento
-        if request.FILES.get('desenho_referencia'):
-            ordem.desenho_referencia = request.FILES['desenho_referencia']
-        _aplicar_campos_producao(request, ordem)
         ordem.save()
         _salvar_itens_ordem(request, ordem)
         faltantes = _aplicar_fluxo_producao(ordem, status_anterior, request.user)
@@ -1501,6 +1709,7 @@ def ordem_editar(request, pk):
         'titulo': 'Editar Ordem de Serviço',
         'obj': ordem,
         'clientes': clientes,
+        'veiculos': veiculos,
         'servicos': servicos,
         'materiais': materiais,
         'status_choices': OrdemServico.STATUS_CHOICES,
@@ -1512,16 +1721,31 @@ def ordem_editar(request, pk):
 
 @login_required
 def ordem_detalhe(request, pk):
-    ordem = get_object_or_404(OrdemServico.objects.select_related('cliente', 'servico', 'usuario'), pk=pk)
-    pagamentos = ordem.pagamentos.all()
+    ordem = get_object_or_404(OrdemServico.objects.select_related('cliente', 'veiculo', 'servico', 'usuario'), pk=pk)
+    pagamentos = ordem.pagamentos.all().order_by('data_vencimento', 'data_pagamento', 'id')
     faturamentos = ordem.faturamentos.select_related('usuario_gerou', 'usuario_emitou_nf').order_by('-data_geracao')
     faturamento_ativo = faturamentos.exclude(status='CANCELADA').first()
+    total_faturado = sum((fat.valor for fat in faturamentos.exclude(status='CANCELADA')), Decimal('0.00'))
+    total_recebido = ordem.saldo_pago
+    saldo_receber = max(total_faturado - total_recebido, Decimal('0.00'))
+    nf_emitidas = [fat.numero_nota_fiscal for fat in faturamentos if fat.status == 'NF_EMITIDA' and fat.numero_nota_fiscal]
+    qtd_recebimentos = pagamentos.count()
+    qtd_pendentes = pagamentos.filter(status='PENDENTE').count()
+    if qtd_recebimentos:
+        status_recebimento = f'pendente em {qtd_pendentes} parcela(s)' if qtd_pendentes else 'quitado'
+    else:
+        status_recebimento = 'sem recebimento gerado'
     atividades = ordem.atividades.select_related('usuario', 'pagamento')[:20]
     return render(request, 'vendas/ordem_detalhe.html', {
         'ordem': ordem,
         'pagamentos': pagamentos,
         'faturamentos': faturamentos,
         'faturamento_ativo': faturamento_ativo,
+        'total_faturado': total_faturado,
+        'total_recebido': total_recebido,
+        'saldo_receber': saldo_receber,
+        'nf_emitidas': nf_emitidas,
+        'status_recebimento': status_recebimento,
         'atividades': atividades,
     })
 
@@ -1708,7 +1932,9 @@ def faturamento_editar(request, pk):
         faturamento.forma_pagamento = request.POST.get('forma_pagamento', 'A_VISTA')
         faturamento.parcelas = int(request.POST.get('parcelas') or 1)
         faturamento.observacao_fiscal = request.POST.get('observacao_fiscal', '')
-        faturamento.numero_nota_fiscal = request.POST.get('numero_nota_fiscal', '')
+        faturamento.numero_nota_fiscal = request.POST.get('numero_nota_fiscal', '').strip()
+        if faturamento.numero_nota_fiscal:
+            faturamento.status = 'NF_EMITIDA'
         faturamento.data_emissao_nota = request.POST.get('data_emissao_nota') or None
         if request.FILES.get('arquivo_nota_fiscal'):
             faturamento.arquivo_nota_fiscal = request.FILES['arquivo_nota_fiscal']
@@ -1831,6 +2057,7 @@ def pagamento_novo(request, ordem_pk=None, faturamento_pk=None):
         if forma_pagamento not in ['CARTAO', 'BOLETO']:
             parcelas = 1
         parcelas = max(1, min(parcelas, 3))
+        gerar_parcelas_boleto = bool(faturamento_origem and forma_pagamento == 'BOLETO' and parcelas > 1)
 
         valor = _decimal_post(request, 'valor')
         if valor <= Decimal('0.00'):
@@ -1844,41 +2071,80 @@ def pagamento_novo(request, ordem_pk=None, faturamento_pk=None):
                 return redirect(redirect_pagamento, faturamento_pk=faturamento_origem.pk)
             return redirect('pagamento_ordem_novo', ordem_pk=ordem.pk)
 
-        pagamento = Pagamento(
-            ordem=ordem,
-            data_pagamento=request.POST.get('data_pagamento') or timezone.localdate(),
-            data_vencimento=request.POST.get('data_vencimento') or None,
-            forma_pagamento=forma_pagamento,
-            parcelas=parcelas,
-            valor=valor,
-            status=request.POST.get('status', 'PAGO'),
-            nota_fiscal_emitida=request.POST.get('nota_fiscal_emitida') == 'on',
-            numero_nota_fiscal=request.POST.get('numero_nota_fiscal', ''),
-            data_emissao_nota=request.POST.get('data_emissao_nota') or None,
-            data_ultimo_contato=request.POST.get('data_ultimo_contato') or None,
-            observacao_cobranca=request.POST.get('observacao_cobranca', ''),
-            observacoes=request.POST.get('observacoes', ''),
-        )
-        if request.FILES.get('comprovante'):
-            pagamento.comprovante = request.FILES['comprovante']
-        if request.FILES.get('arquivo_nota_fiscal'):
-            pagamento.arquivo_nota_fiscal = request.FILES['arquivo_nota_fiscal']
-        pagamento.save()
-        registrar_atividade(
-            ordem,
-            request.user,
-            'PAGAMENTO_GERADO',
-            f'Pagamento de R$ {pagamento.valor} gerado como {pagamento.get_status_display()} ({pagamento.get_forma_pagamento_display()}).',
-            pagamento,
-        )
-        messages.success(request, f'Pagamento de R$ {pagamento.valor} registrado na OS #{ordem.numero}.')
+        vencimentos_parcelas = []
+        if gerar_parcelas_boleto:
+            for numero_parcela in range(1, parcelas + 1):
+                vencimento = request.POST.get(f'parcela_vencimento_{numero_parcela}')
+                if not vencimento:
+                    messages.error(request, f'Informe o vencimento da parcela {numero_parcela}/{parcelas}.')
+                    return redirect(redirect_pagamento, faturamento_pk=faturamento_origem.pk)
+                vencimentos_parcelas.append(vencimento)
+
+        pagamentos_criados = []
+        valores_parcelas = _dividir_valor_parcelas(valor, parcelas) if gerar_parcelas_boleto else [valor]
+        for indice, valor_parcela in enumerate(valores_parcelas, start=1):
+            observacoes = request.POST.get('observacoes', '')
+            if gerar_parcelas_boleto:
+                observacoes = f'{observacoes}\nParcela {indice}/{parcelas} da OF #{faturamento_origem.numero}.'.strip()
+            pagamento = Pagamento(
+                ordem=ordem,
+                data_pagamento=request.POST.get('data_pagamento') or timezone.localdate(),
+                data_vencimento=vencimentos_parcelas[indice - 1] if gerar_parcelas_boleto else request.POST.get('data_vencimento') or None,
+                forma_pagamento=forma_pagamento,
+                parcelas=parcelas if gerar_parcelas_boleto else parcelas,
+                valor=valor_parcela,
+                status=request.POST.get('status', 'PENDENTE' if gerar_parcelas_boleto else 'PAGO'),
+                nota_fiscal_emitida=request.POST.get('nota_fiscal_emitida') == 'on',
+                numero_nota_fiscal=request.POST.get('numero_nota_fiscal', ''),
+                data_emissao_nota=request.POST.get('data_emissao_nota') or None,
+                data_ultimo_contato=request.POST.get('data_ultimo_contato') or None,
+                observacao_cobranca=request.POST.get('observacao_cobranca', ''),
+                observacoes=observacoes,
+            )
+            if not gerar_parcelas_boleto and request.FILES.get('comprovante'):
+                pagamento.comprovante = request.FILES['comprovante']
+            if request.FILES.get('arquivo_nota_fiscal'):
+                pagamento.arquivo_nota_fiscal = request.FILES['arquivo_nota_fiscal']
+            pagamento.save()
+            pagamentos_criados.append(pagamento)
+
+        if gerar_parcelas_boleto:
+            registrar_atividade(
+                ordem,
+                request.user,
+                'PAGAMENTO_GERADO',
+                f'{parcelas} parcelas de boleto geradas a partir da OF #{faturamento_origem.numero}, total R$ {valor}.',
+                pagamentos_criados[0],
+            )
+            messages.success(request, f'{parcelas} parcelas de boleto registradas na OS #{ordem.numero}.')
+        else:
+            pagamento = pagamentos_criados[0]
+            registrar_atividade(
+                ordem,
+                request.user,
+                'PAGAMENTO_GERADO',
+                f'Pagamento de R$ {pagamento.valor} gerado como {pagamento.get_status_display()} ({pagamento.get_forma_pagamento_display()}).',
+                pagamento,
+            )
+            messages.success(request, f'Pagamento de R$ {pagamento.valor} registrado na OS #{ordem.numero}.')
         return redirect('ordem_detalhe', pk=ordem.pk)
+    boleto_parcelado = bool(
+        faturamento_origem
+        and pagamento_inicial.get('forma_pagamento') == 'BOLETO'
+        and int(pagamento_inicial.get('parcelas') or 1) > 1
+    )
+    parcelas_vencimentos = [
+        timezone.localdate() + timedelta(days=30 * indice)
+        for indice in range(3)
+    ]
     return render(request, 'vendas/pagamento_form.html', {
         'titulo': titulo,
         'ordens': ordens,
         'ordem_inicial': ordem_inicial,
         'faturamento_origem': faturamento_origem,
         'pagamento_inicial': pagamento_inicial,
+        'boleto_parcelado': boleto_parcelado,
+        'parcelas_vencimentos': parcelas_vencimentos,
         'hoje': timezone.localdate(),
         'status_choices': Pagamento.STATUS_CHOICES,
         'forma_choices': Pagamento.FORMA_CHOICES,
@@ -2060,7 +2326,8 @@ def _indicadores_cadastros(inicio_mes, fim_mes):
     ordens_ids = OrdemServico.objects.filter(
         data_abertura__date__gte=inicio_mes,
         data_abertura__date__lte=fim_mes,
-    ).exclude(status='CANCELADO').values_list('id', flat=True)
+        status__in=STATUS_FATURAMENTO_OS,
+    ).values_list('id', flat=True)
 
     pecas_map = {}
     for item in OrdemServicoItem.objects.filter(ordem_id__in=ordens_ids).select_related('servico'):
@@ -2121,13 +2388,13 @@ def indicadores_cadastros(request):
 def relatorio_tornearia(request):
     hoje, mes_ref, inicio_mes, fim_mes = _periodo_mes(request.GET)
 
-    totais = OrdemServico.objects.exclude(status='CANCELADO').aggregate(
+    totais = OrdemServico.objects.filter(status__in=STATUS_FATURAMENTO_OS).aggregate(
         faturamento=Sum('valor_total'),
         qtd_ordens=Count('id'),
         custo_material=Sum('custo_material'),
         custo_terceiros=Sum('custo_terceiros'),
     )
-    pagamentos_mes = Pagamento.objects.select_related('ordem', 'ordem__cliente').filter(
+    pagamentos_mes = Pagamento.objects.select_related('ordem', 'ordem__cliente', 'ordem__veiculo').filter(
         Q(status='PAGO', data_pagamento__gte=inicio_mes, data_pagamento__lte=fim_mes)
         | Q(status__in=['PENDENTE', 'CANCELADO'], data_vencimento__gte=inicio_mes, data_vencimento__lte=fim_mes)
         | Q(status__in=['PENDENTE', 'CANCELADO'], data_vencimento__isnull=True, data_pagamento__gte=inicio_mes, data_pagamento__lte=fim_mes)
@@ -2176,14 +2443,23 @@ def relatorio_tornearia(request):
     clientes_financeiro = sorted(clientes_financeiro, key=lambda item: item['total'], reverse=True)
     status_resumo = OrdemServico.objects.values('status').annotate(qtd=Count('id'), total=Sum('valor_total')).order_by('status')
     clientes_ranking = Cliente.objects.annotate(
-        qtd_ordens=Count('ordens'),
-        total=Sum('ordens__valor_total'),
+        qtd_ordens=Count('ordens', filter=Q(ordens__status__in=STATUS_FATURAMENTO_OS)),
+        total=Sum('ordens__valor_total', filter=Q(ordens__status__in=STATUS_FATURAMENTO_OS)),
     ).order_by('-total')[:15]
     servicos_ranking = ServicoPeca.objects.annotate(
-        qtd_ordens=Count('ordens'),
-        total=Sum('ordens__valor_total'),
+        qtd_ordens=Count('ordens', filter=Q(ordens__status__in=STATUS_FATURAMENTO_OS)),
+        total=Sum('ordens__valor_total', filter=Q(ordens__status__in=STATUS_FATURAMENTO_OS)),
     ).order_by('-qtd_ordens')[:15]
-    abertas = OrdemServico.objects.exclude(status__in=['ENTREGUE', 'CANCELADO']).select_related('cliente', 'servico')
+    veiculos_ranking = Veiculo.objects.annotate(
+        qtd_ordens=Count('ordens', filter=Q(ordens__status__in=STATUS_FATURAMENTO_OS)),
+        total=Sum('ordens__valor_total', filter=Q(ordens__status__in=STATUS_FATURAMENTO_OS)),
+    ).filter(qtd_ordens__gt=0).select_related('cliente').order_by('-total')[:15]
+    clientes_retorno = Cliente.objects.annotate(
+        qtd_veiculos=Count('veiculos', distinct=True),
+        qtd_ordens=Count('ordens', filter=Q(ordens__status__in=STATUS_FATURAMENTO_OS)),
+        total=Sum('ordens__valor_total', filter=Q(ordens__status__in=STATUS_FATURAMENTO_OS)),
+    ).filter(qtd_ordens__gt=1).order_by('-qtd_ordens', '-total')[:15]
+    abertas = OrdemServico.objects.exclude(status__in=['ENTREGUE', 'CANCELADO']).select_related('cliente', 'veiculo', 'servico')
     return render(request, 'vendas/relatorio_tornearia.html', {
         'totais': totais,
         'recebido': recebido,
@@ -2198,6 +2474,8 @@ def relatorio_tornearia(request):
         'status_resumo': status_resumo,
         'clientes_ranking': clientes_ranking,
         'servicos_ranking': servicos_ranking,
+        'veiculos_ranking': veiculos_ranking,
+        'clientes_retorno': clientes_retorno,
         'abertas': abertas,
     })
 
@@ -2267,7 +2545,7 @@ def backup_banco(request):
             return redirect('backup_sistema')
 
         response = HttpResponse(resultado.stdout, content_type='application/sql')
-        response['Content-Disposition'] = f'attachment; filename="backup_tornearia_{agora}.sql"'
+        response['Content-Disposition'] = f'attachment; filename="backup_sisbastos_os_{agora}.sql"'
         return response
 
     db_path = db_config['NAME']
@@ -2276,7 +2554,7 @@ def backup_banco(request):
         return redirect('backup_sistema')
     with open(db_path, 'rb') as arquivo:
         response = HttpResponse(arquivo.read(), content_type='application/octet-stream')
-    response['Content-Disposition'] = f'attachment; filename="backup_tornearia_{agora}.sqlite3"'
+    response['Content-Disposition'] = f'attachment; filename="backup_sisbastos_os_{agora}.sqlite3"'
     return response
 
 

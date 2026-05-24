@@ -26,7 +26,7 @@
           <td class="small">{{ v.data_venda|date:"d/m/Y H:i" }}</td>
           <td><a href="{% url 'comprador_detalhe' v.comprador.pk %}" class="text-decoration-none">{{ v.comprador.nome|truncatechars:25 }}</a></td>
           <td>{{ v.forma_pagamento.nome }}</td>
-          <td class="text-end fw-semibold">R$ {{ v.total|floatformat:2 }}</td>
+          <td class="text-end fw-semibold">R$ {{v.total|moeda }}</td>
           <td><span class="badge badge-status-{{ v.status }} rounded-pill px-2">{{ v.get_status_display }}</span></td>
           <td>
             <a href="{% url 'venda_cupom' v.pk %}" class="btn btn-sm btn-outline-secondary py-0" title="Cupom"><i class="bi bi-receipt"></i></a>

@@ -20,10 +20,10 @@
     </div>
     <div class="card mb-3">
       <div class="card-body">
-        <div class="d-flex justify-content-between mb-2 small"><span class="text-muted">Subtotal</span><span>R$ {{ venda.subtotal|floatformat:2 }}</span></div>
-        {% if venda.desconto > 0 %}<div class="d-flex justify-content-between mb-2 small"><span class="text-muted">Desconto</span><span class="text-danger">- R$ {{ venda.desconto|floatformat:2 }}</span></div>{% endif %}
+        <div class="d-flex justify-content-between mb-2 small"><span class="text-muted">Subtotal</span><span>R$ {{venda.subtotal|moeda }}</span></div>
+        {% if venda.desconto > 0 %}<div class="d-flex justify-content-between mb-2 small"><span class="text-muted">Desconto</span><span class="text-danger">- R$ {{venda.desconto|moeda }}</span></div>{% endif %}
         <hr class="my-2">
-        <div class="d-flex justify-content-between fw-bold"><span>Total</span><span class="text-primary fs-5">R$ {{ venda.total|floatformat:2 }}</span></div>
+        <div class="d-flex justify-content-between fw-bold"><span>Total</span><span class="text-primary fs-5">R$ {{venda.total|moeda }}</span></div>
       </div>
     </div>
     <div class="d-flex flex-column gap-2">
@@ -48,8 +48,8 @@
             <tr>
               <td class="fw-semibold">{{ item.produto.nome }}</td>
               <td class="text-end">{{ item.quantidade|floatformat:3 }} {{ item.produto.get_unidade_display }}</td>
-              <td class="text-end">R$ {{ item.preco_unitario|floatformat:2 }}</td>
-              <td class="text-end fw-bold">R$ {{ item.subtotal|floatformat:2 }}</td>
+              <td class="text-end">R$ {{item.preco_unitario|moeda }}</td>
+              <td class="text-end fw-bold">R$ {{item.subtotal|moeda }}</td>
             </tr>
             {% endfor %}
           </tbody>

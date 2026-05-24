@@ -5,16 +5,21 @@
 <form method="post" class="card">
   {% csrf_token %}
   <div class="card-body">
+    {% if bloquear_identificacao %}
+    <div class="alert alert-warning">
+      Este cliente possui ordem de serviço ou pagamento vinculado. Nome/Razão Social e CPF/CNPJ ficam bloqueados para manter o histórico correto.
+    </div>
+    {% endif %}
     <div class="row g-3">
       <div class="col-md-5">
         <label class="form-label">CPF/CNPJ</label>
         <div class="input-group">
-          <input class="form-control" name="documento" id="documento" value="{{ obj.documento|default:'' }}" autocomplete="off">
-          <button class="btn btn-outline-secondary" type="button" id="buscar-cnpj"><i class="bi bi-search"></i></button>
+          <input class="form-control" name="documento" id="documento" value="{{ obj.documento|default:'' }}" autocomplete="off" {% if bloquear_identificacao %}readonly{% endif %}>
+          <button class="btn btn-outline-secondary" type="button" id="buscar-cnpj" {% if bloquear_identificacao %}disabled{% endif %}><i class="bi bi-search"></i></button>
         </div>
         <div class="form-text" id="cnpj-status"></div>
       </div>
-      <div class="col-md-7"><label class="form-label">Nome/Razão Social</label><input class="form-control" name="nome" id="nome" value="{{ obj.nome|default:'' }}" required></div>
+      <div class="col-md-7"><label class="form-label">Nome/Razão Social</label><input class="form-control" name="nome" id="nome" value="{{ obj.nome|default:'' }}" required {% if bloquear_identificacao %}readonly{% endif %}></div>
       <div class="col-md-4"><label class="form-label">Responsável pela empresa</label><input class="form-control" name="responsavel" value="{{ obj.responsavel|default:'' }}"></div>
       <div class="col-md-4"><label class="form-label">Telefone</label><input class="form-control" name="telefone" value="{{ obj.telefone|default:'' }}"></div>
       <div class="col-md-4"><label class="form-label">E-mail</label><input class="form-control" name="email" value="{{ obj.email|default:'' }}"></div>

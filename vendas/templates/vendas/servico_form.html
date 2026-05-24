@@ -10,7 +10,15 @@
         <label class="form-label">Código</label>
         <input class="form-control" value="{% if obj %}{{ obj.codigo }}{% else %}Automático a partir de 2400{% endif %}" disabled>
       </div>
-      <div class="col-md-9"><label class="form-label">Serviço/Peça</label><input class="form-control" name="nome" value="{{ obj.nome|default:'' }}" required></div>
+      <div class="col-md-6"><label class="form-label">Serviço</label><input class="form-control" name="nome" value="{{ obj.nome|default:'' }}" required></div>
+      <div class="col-md-3">
+        <label class="form-label">Categoria</label>
+        <select class="form-select" name="categoria">
+          {% for valor, label in categoria_choices %}
+          <option value="{{ valor }}" {% if obj.categoria == valor %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
       <div class="col-md-4"><label class="form-label">Valor base</label><input class="form-control" name="valor_base" value="{{ obj.valor_base|default:'0' }}"></div>
       <div class="col-md-4"><label class="form-label">Tempo estimado (h)</label><input class="form-control" name="tempo_estimado_horas" value="{{ obj.tempo_estimado_horas|default:'0' }}"></div>
       <div class="col-12"><label class="form-label">Descrição</label><textarea class="form-control" name="descricao" rows="4">{{ obj.descricao|default:'' }}</textarea></div>

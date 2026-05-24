@@ -1,0 +1,64 @@
+{% extends 'vendas/base.html' %}
+{% block title %}{{ veiculo.placa }}{% endblock %}
+{% block page_title %}<i class="bi bi-car-front me-2"></i>{{ veiculo.placa }} - {{ veiculo.modelo }}{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-body">
+        <h5 class="fw-bold">{{ veiculo.placa }}</h5>
+        <p class="mb-1">{{ veiculo.marca|default:"-" }} {{ veiculo.modelo }}{% if veiculo.ano %} / {{ veiculo.ano }}{% endif %}</p>
+        <p class="mb-1"><i class="bi bi-person me-2"></i><a href="{% url 'cliente_detalhe' veiculo.cliente.pk %}">{{ veiculo.cliente.nome }}</a></p>
+        <p class="mb-1"><i class="bi bi-palette me-2"></i>{{ veiculo.cor|default:"Cor não informada" }}</p>
+        <p class="mb-1"><i class="bi bi-speedometer me-2"></i>{{ veiculo.quilometragem|default:"-" }} km</p>
+        <p class="mb-3"><i class="bi bi-upc-scan me-2"></i>{{ veiculo.chassi|default:"Chassi não informado" }}</p>
+        <div class="d-flex justify-content-between"><span>Ordens</span><strong>{{ veiculo.total_ordens }}</strong></div>
+        <div class="d-flex justify-content-between"><span>Faturado</span><strong>R$ {{ veiculo.total_faturado|moeda }}</strong></div>
+      </div>
+      <div class="card-footer bg-white">
+        {% if not perfil_financeiro or perfil_gerente %}
+        <a href="{% url 'veiculo_editar' veiculo.pk %}" class="btn btn-outline-primary w-100"><i class="bi bi-pencil"></i> Editar</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-header bg-white"><strong>Serviços mais executados</strong></div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0 align-middle">
+          <thead><tr><th>Serviço</th><th class="text-end">Qtd</th><th class="text-end">Total</th></tr></thead>
+          <tbody>
+            {% for item in servicos %}
+            <tr><td>{{ item.servico__nome }}</td><td class="text-end">{{ item.qtd }}</td><td class="text-end">R$ {{ item.total|moeda }}</td></tr>
+            {% empty %}
+            <tr><td colspan="3" class="text-center text-muted py-3">Sem serviços registrados</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header bg-white"><strong>Histórico de OS</strong></div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0 align-middle">
+          <thead><tr><th>OS</th><th>Data</th><th>Serviço</th><th>Status</th><th class="text-end">Valor</th></tr></thead>
+          <tbody>
+            {% for o in ordens %}
+            <tr>
+              <td><a href="{% url 'ordem_detalhe' o.pk %}">#{{ o.numero }}</a></td>
+              <td>{{ o.data_abertura|date:"d/m/Y" }}</td>
+              <td>{{ o.titulo }}</td>
+              <td><span class="badge badge-status-{{ o.status }}">{{ o.get_status_display }}</span></td>
+              <td class="text-end">R$ {{ o.valor_total|moeda }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-3">Nenhuma OS para este veículo</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

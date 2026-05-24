@@ -9,7 +9,7 @@ def perfis_usuario(request):
     grupos = set(user.groups.values_list('name', flat=True))
     perfil_gerente = user.is_superuser or 'Gerente' in grupos
     perfil_financeiro = 'Financeiro' in grupos
-    perfil_producao = 'Produção' in grupos
+    perfil_producao = 'Mecânico' in grupos
     contexto = {
         'perfil_gerente': perfil_gerente,
         'perfil_financeiro': perfil_financeiro,

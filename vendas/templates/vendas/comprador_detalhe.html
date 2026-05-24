@@ -24,7 +24,7 @@
             <div class="small text-muted">Compras</div>
           </div>
           <div class="col-6">
-            <div class="fs-5 fw-bold text-success">R$ {{ comprador.total_compras|floatformat:2 }}</div>
+            <div class="fs-5 fw-bold text-success">R$ {{comprador.total_compras|moeda }}</div>
             <div class="small text-muted">Total Gasto</div>
           </div>
         </div>
@@ -47,7 +47,7 @@
               <td><a href="{% url 'venda_detalhe' v.pk %}" class="fw-semibold text-decoration-none">#{{ v.numero }}</a></td>
               <td>{{ v.data_venda|date:"d/m/Y H:i" }}</td>
               <td>{{ v.forma_pagamento.nome }}</td>
-              <td class="text-end">R$ {{ v.total|floatformat:2 }}</td>
+              <td class="text-end">R$ {{v.total|moeda }}</td>
               <td><span class="badge badge-status-{{ v.status }} rounded-pill px-2">{{ v.get_status_display }}</span></td>
               <td><a href="{% url 'venda_cupom' v.pk %}" class="btn btn-sm btn-outline-secondary py-0"><i class="bi bi-receipt"></i></a></td>
             </tr>

@@ -16,13 +16,13 @@
       <tbody>
         {% for c in page %}
         <tr>
-          <td class="fw-semibold">#{{ c.codigo }}</td>
+          <td class="fw-semibold">{{ c.codigo }}</td>
           <td><a href="{% url 'cliente_detalhe' c.pk %}" class="fw-semibold text-decoration-none">{{ c.nome }}</a></td>
           <td>{{ c.documento|default:"-" }}</td>
           <td>{{ c.responsavel|default:"-" }}</td>
           <td>{{ c.telefone|default:"-" }}</td>
           <td>{{ c.cidade|default:"-" }}</td>
-          <td class="text-end">R$ {{ c.total_faturado|floatformat:2 }}</td>
+          <td class="text-end">R$ {{c.total_faturado|moeda }}</td>
         </tr>
         {% empty %}
         <tr><td colspan="7" class="text-center text-muted py-4">Nenhum cliente cadastrado</td></tr>

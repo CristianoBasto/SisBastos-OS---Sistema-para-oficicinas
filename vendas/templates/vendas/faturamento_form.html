@@ -20,7 +20,7 @@
     <div class="row g-3">
       <div class="col-md-3">
         <label class="form-label">Status</label>
-        <select class="form-select" name="status">
+        <select class="form-select" name="status" id="status-faturamento">
           {% for v,l in status_choices %}<option value="{{ v }}" {% if faturamento.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
         </select>
       </div>
@@ -38,7 +38,7 @@
         </select>
       </div>
       <div class="col-12"><hr><strong>Dados da nota fiscal</strong></div>
-      <div class="col-md-4"><label class="form-label">Número da NF</label><input class="form-control" name="numero_nota_fiscal" value="{{ faturamento.numero_nota_fiscal|default:'' }}"></div>
+      <div class="col-md-4"><label class="form-label">Número da NF</label><input class="form-control" name="numero_nota_fiscal" id="numero-nf" value="{{ faturamento.numero_nota_fiscal|default:'' }}"></div>
       <div class="col-md-4"><label class="form-label">Data emissão NF</label><input type="date" class="form-control" name="data_emissao_nota" value="{{ faturamento.data_emissao_nota|date:'Y-m-d' }}"></div>
       <div class="col-md-4"><label class="form-label">Arquivo NF</label><input type="file" class="form-control" name="arquivo_nota_fiscal">{% if faturamento.arquivo_nota_fiscal %}<div class="form-text"><a href="{{ faturamento.arquivo_nota_fiscal.url }}" target="_blank">Abrir NF atual</a></div>{% endif %}</div>
       <div class="col-12"><label class="form-label">Observação fiscal</label><textarea class="form-control" name="observacao_fiscal" rows="4">{{ faturamento.observacao_fiscal }}</textarea></div>
@@ -53,6 +53,8 @@
   const forma = document.getElementById('forma-pagamento');
   const parcelasCampo = document.getElementById('parcelas-campo');
   const parcelas = document.getElementById('parcelas');
+  const statusFaturamento = document.getElementById('status-faturamento');
+  const numeroNf = document.getElementById('numero-nf');
   function atualizarParcelas() {
     const parcelavel = forma.value === 'CARTAO' || forma.value === 'BOLETO';
     parcelasCampo.style.display = parcelavel ? '' : 'none';
@@ -60,5 +62,11 @@
   }
   forma.addEventListener('change', atualizarParcelas);
   atualizarParcelas();
+
+  numeroNf.addEventListener('input', () => {
+    if (numeroNf.value.trim()) {
+      statusFaturamento.value = 'NF_EMITIDA';
+    }
+  });
 </script>
 {% endblock %}

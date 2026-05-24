@@ -10,7 +10,7 @@
         <div class="d-flex gap-2">
           <a href="{% url 'ordem_orcamento_pdf' ordem.pk %}" target="_blank" class="btn btn-sm btn-warning"><i class="bi bi-filetype-pdf"></i> Orçamento PDF</a>
           <a href="{% url 'ordem_orcamento_whatsapp' ordem.pk %}" target="_blank" class="btn btn-sm btn-success"><i class="bi bi-whatsapp"></i> Enviar WhatsApp</a>
-          <a href="{% url 'ordem_ficha_producao_pdf' ordem.pk %}" target="_blank" class="btn btn-sm btn-outline-dark"><i class="bi bi-printer"></i> Ficha Produção</a>
+          <a href="{% url 'ordem_ficha_producao_pdf' ordem.pk %}" target="_blank" class="btn btn-sm btn-outline-dark"><i class="bi bi-printer"></i> Ficha de Execução</a>
           {% if perfil_gerente or perfil_producao %}
             {% if ordem.status == 'FINALIZADO' %}
             <a href="{% url 'ordem_entregar' ordem.pk %}" class="btn btn-sm btn-outline-success"><i class="bi bi-box-arrow-right"></i> Entregar</a>
@@ -29,27 +29,40 @@
           {% if not ordem.pagamento_registrado %}
             {% if perfil_gerente or perfil_producao %}
             <a href="{% url 'ordem_editar' ordem.pk %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i> Editar</a>
+            {% elif perfil_financeiro and ordem.status == 'ORCAMENTO' %}
+            <a href="{% url 'ordem_editar' ordem.pk %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i> Editar</a>
             {% endif %}
           {% endif %}
         </div>
       </div>
       <div class="card-body">
         <div class="row g-3">
-          <div class="col-md-6"><span class="text-muted">Cliente</span><div><a href="{% url 'cliente_detalhe' ordem.cliente.pk %}">#{{ ordem.cliente.codigo }} - {{ ordem.cliente.nome }}</a></div></div>
-          <div class="col-md-6"><span class="text-muted">Serviço/Peça</span><div>{{ ordem.servico.nome }}</div></div>
+          <div class="col-md-4"><span class="text-muted">Cliente</span><div><a href="{% url 'cliente_detalhe' ordem.cliente.pk %}">{{ ordem.cliente.codigo }} - {{ ordem.cliente.nome }}</a></div></div>
+          <div class="col-md-4"><span class="text-muted">Veículo</span><div>{% if ordem.veiculo %}{{ ordem.veiculo.placa }} - {{ ordem.veiculo.modelo }}{% else %}-{% endif %}</div></div>
+          <div class="col-md-4"><span class="text-muted">Serviço</span><div>{{ ordem.servico.nome }}</div></div>
           <div class="col-md-4"><span class="text-muted">Status</span><div><span class="badge badge-status-{{ ordem.status }}">{{ ordem.get_status_display }}</span></div></div>
           <div class="col-md-4"><span class="text-muted">Prioridade</span><div><span class="badge badge-prioridade-{{ ordem.prioridade }}">{{ ordem.get_prioridade_display }}</span></div></div>
           <div class="col-md-4"><span class="text-muted">Prazo</span><div>{{ ordem.prazo_entrega|date:"d/m/Y"|default:"Sem prazo" }}</div></div>
-          {% if not perfil_financeiro or perfil_gerente %}
-          <div class="col-md-6"><span class="text-muted">Medidas</span><div class="border rounded p-2 bg-light">{{ ordem.medidas|linebreaksbr|default:"-" }}</div></div>
-          <div class="col-md-6"><span class="text-muted">Observações técnicas</span><div class="border rounded p-2 bg-light">{{ ordem.observacoes_tecnicas|linebreaksbr|default:"-" }}</div></div>
-          {% if ordem.desenho_referencia %}<div class="col-12"><a href="{{ ordem.desenho_referencia.url }}" target="_blank"><i class="bi bi-paperclip"></i> Abrir desenho/referência</a></div>{% endif %}
-          {% endif %}
+          <div class="col-md-4"><span class="text-muted">Km de entrada</span><div>{{ ordem.km_entrada|default:"-" }}</div></div>
+          <div class="col-md-8"><span class="text-muted">Diagnóstico</span><div>{{ ordem.diagnostico|default:"-" }}</div></div>
           {% if ordem.data_entrega %}
           <div class="col-md-4"><span class="text-muted">Data de entrega</span><div>{{ ordem.data_entrega|date:"d/m/Y H:i" }}</div></div>
           <div class="col-md-4"><span class="text-muted">Recebido por</span><div>{{ ordem.recebido_por|default:"-" }}</div></div>
           <div class="col-md-4"><span class="text-muted">Documento</span><div>{{ ordem.documento_recebedor|default:"-" }}</div></div>
           {% endif %}
+          <div class="col-12">
+            <span class="text-muted">Checklist automotivo</span>
+            <div class="d-flex flex-wrap gap-2 mt-1">
+              <span class="badge {% if ordem.checklist_oleo %}text-bg-success{% else %}text-bg-secondary{% endif %}">Óleo</span>
+              <span class="badge {% if ordem.checklist_pneus %}text-bg-success{% else %}text-bg-secondary{% endif %}">Pneus</span>
+              <span class="badge {% if ordem.checklist_freios %}text-bg-success{% else %}text-bg-secondary{% endif %}">Freios</span>
+              <span class="badge {% if ordem.checklist_suspensao %}text-bg-success{% else %}text-bg-secondary{% endif %}">Suspensão</span>
+              <span class="badge {% if ordem.checklist_bateria %}text-bg-success{% else %}text-bg-secondary{% endif %}">Bateria</span>
+              <span class="badge {% if ordem.checklist_luzes %}text-bg-success{% else %}text-bg-secondary{% endif %}">Luzes</span>
+              <span class="badge {% if ordem.checklist_arrefecimento %}text-bg-success{% else %}text-bg-secondary{% endif %}">Arrefecimento</span>
+              <span class="badge {% if ordem.checklist_entrada_saida %}text-bg-success{% else %}text-bg-secondary{% endif %}">Entrada/Saída</span>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -65,8 +78,8 @@
               <td>{{ item.descricao|default:"-" }}</td>
               <td class="text-end">{{ item.quantidade|floatformat:2 }}</td>
               {% if not perfil_producao or perfil_gerente %}
-              <td class="text-end">R$ {{ item.valor_unitario|floatformat:2 }}</td>
-              <td class="text-end">R$ {{ item.subtotal|floatformat:2 }}</td>
+              <td class="text-end">R$ {{item.valor_unitario|moeda }}</td>
+              <td class="text-end">R$ {{item.subtotal|moeda }}</td>
               {% endif %}
             </tr>
             {% empty %}
@@ -77,10 +90,10 @@
       </div>
     </div>
     <div class="card mb-3">
-      <div class="card-header bg-white"><strong>Materiais do orçamento</strong></div>
+      <div class="card-header bg-white"><strong>Materiais/peças do orçamento</strong></div>
       <div class="card-body p-0">
         <table class="table table-sm mb-0 align-middle">
-          <thead><tr><th>Material</th><th>Descrição</th><th class="text-end">Qtd</th>{% if not perfil_producao or perfil_gerente %}<th class="text-end">Valor unit.</th><th class="text-end">Subtotal</th>{% endif %}</tr></thead>
+          <thead><tr><th>Material/Peça</th><th>Descrição</th><th class="text-end">Qtd</th>{% if not perfil_producao or perfil_gerente %}<th class="text-end">Valor unit.</th><th class="text-end">Subtotal</th>{% endif %}</tr></thead>
           <tbody>
             {% for item in ordem.itens_material.all %}
             <tr>
@@ -88,8 +101,8 @@
               <td>{{ item.descricao|default:"-" }}</td>
               <td class="text-end">{{ item.quantidade|floatformat:2 }} {{ item.material.get_unidade_display }}</td>
               {% if not perfil_producao or perfil_gerente %}
-              <td class="text-end">R$ {{ item.valor_unitario|floatformat:2 }}</td>
-              <td class="text-end">R$ {{ item.subtotal|floatformat:2 }}</td>
+              <td class="text-end">R$ {{item.valor_unitario|moeda }}</td>
+              <td class="text-end">R$ {{item.subtotal|moeda }}</td>
               {% endif %}
             </tr>
             {% empty %}
@@ -99,30 +112,21 @@
         </table>
       </div>
     </div>
-    <div class="card mb-3">
-      <div class="card-header bg-white"><strong>Produção</strong></div>
-      <div class="card-body">
-        <div class="row g-2">
-          <div class="col-md-4"><span class="badge {% if ordem.checklist_material_separado %}text-bg-success{% else %}text-bg-secondary{% endif %}">Material separado</span></div>
-          <div class="col-md-4"><span class="badge {% if ordem.checklist_peca_medida %}text-bg-success{% else %}text-bg-secondary{% endif %}">Peça medida</span></div>
-          <div class="col-md-4"><span class="badge {% if ordem.checklist_servico_iniciado %}text-bg-success{% else %}text-bg-secondary{% endif %}">Serviço iniciado</span></div>
-          <div class="col-md-4"><span class="badge {% if ordem.checklist_conferencia_final %}text-bg-success{% else %}text-bg-secondary{% endif %}">Conferência final</span></div>
-          <div class="col-md-4"><span class="badge {% if ordem.checklist_pronto_entrega %}text-bg-success{% else %}text-bg-secondary{% endif %}">Pronto para entrega</span></div>
-          <div class="col-md-4"><span class="badge {% if ordem.materiais_baixados %}text-bg-success{% else %}text-bg-warning{% endif %}">Materiais {% if ordem.materiais_baixados %}baixados{% else %}pendentes{% endif %}</span></div>
-          <div class="col-md-6"><span class="text-muted">Início</span><div>{{ ordem.producao_inicio|date:"d/m/Y H:i"|default:"-" }}</div></div>
-          <div class="col-md-6"><span class="text-muted">Fim</span><div>{{ ordem.producao_fim|date:"d/m/Y H:i"|default:"-" }}</div></div>
-          <div class="col-12"><span class="text-muted">Observação interna</span><div class="border rounded p-2 bg-light">{{ ordem.observacao_interna|linebreaksbr|default:"-" }}</div></div>
-          {% if ordem.foto_peca %}<div class="col-12"><a href="{{ ordem.foto_peca.url }}" target="_blank"><i class="bi bi-image"></i> Abrir foto da peça</a></div>{% endif %}
-        </div>
-      </div>
-    </div>
     {% if not perfil_producao or perfil_gerente %}
     <div class="card">
-      <div class="card-header bg-white"><strong>Pagamentos</strong></div>
+      <div class="card-header bg-white"><strong>Recebimentos</strong></div>
+      <div class="card-body py-2">
+        <div class="small text-muted">
+          NF emitida:
+          <strong>{% if nf_emitidas %}{{ nf_emitidas|join:", " }}{% else %}-{% endif %}</strong>
+          <span class="mx-2">|</span>
+          Recebimento: <strong>{{ status_recebimento }}</strong>
+        </div>
+      </div>
       <div class="card-body p-0">
-        <table class="table table-sm mb-0"><thead><tr><th>Data</th><th>Venc.</th><th>Forma</th><th>NF</th><th>Status</th><th class="text-end">Valor</th><th></th></tr></thead><tbody>
-          {% for p in pagamentos %}<tr><td>{{ p.data_pagamento|date:"d/m/Y" }}</td><td>{{ p.data_vencimento|date:"d/m/Y"|default:"-" }}</td><td>{{ p.get_forma_pagamento_display }}{% if p.parcelas > 1 %} {{ p.parcelas }}x{% endif %}</td><td>{% if p.nota_fiscal_emitida %}{{ p.numero_nota_fiscal|default:"Emitida" }}{% else %}-{% endif %}</td><td><span class="badge badge-status-{{ p.status }}">{{ p.get_status_display }}</span></td><td class="text-end">R$ {{ p.valor|floatformat:2 }}</td><td class="text-end"><a class="btn btn-sm btn-outline-secondary" target="_blank" href="{% url 'pagamento_recibo_pdf' p.pk %}"><i class="bi bi-filetype-pdf"></i></a>{% if perfil_gerente or perfil_financeiro %} <a class="btn btn-sm btn-outline-primary" href="{% url 'pagamento_editar' p.pk %}"><i class="bi bi-pencil"></i></a>{% endif %}</td></tr>
-          {% empty %}<tr><td colspan="6" class="text-center text-muted py-3">Nenhum pagamento registrado</td></tr>{% endfor %}
+        <table class="table table-sm mb-0"><thead><tr><th>Data</th><th>Venc.</th><th>Forma</th><th>Status</th><th class="text-end">Valor</th><th></th></tr></thead><tbody>
+          {% for p in pagamentos %}<tr><td>{{ p.data_pagamento|date:"d/m/Y" }}</td><td>{{ p.data_vencimento|date:"d/m/Y"|default:"-" }}</td><td>{{ p.get_forma_pagamento_display }}{% if p.parcelas > 1 %} {{ p.parcelas }}x{% endif %}</td><td><span class="badge badge-status-{{ p.status }}">{{ p.get_status_display }}</span></td><td class="text-end">R$ {{p.valor|moeda }}</td><td class="text-end"><a class="btn btn-sm btn-outline-secondary" target="_blank" href="{% url 'pagamento_recibo_pdf' p.pk %}"><i class="bi bi-filetype-pdf"></i></a>{% if perfil_gerente or perfil_financeiro %}{% if p.status != 'PAGO' %} <a class="btn btn-sm btn-outline-primary" href="{% url 'pagamento_editar' p.pk %}"><i class="bi bi-pencil"></i></a>{% endif %}{% endif %}</td></tr>
+          {% empty %}<tr><td colspan="6" class="text-center text-muted py-3">Nenhum recebimento registrado</td></tr>{% endfor %}
         </tbody></table>
       </div>
     </div>
@@ -130,6 +134,13 @@
     {% if perfil_gerente or perfil_financeiro %}
     <div class="card mt-3">
       <div class="card-header bg-white"><strong>Faturamento / Nota Fiscal</strong></div>
+      <div class="card-body py-2">
+        <div class="row g-2 small">
+          <div class="col-md-4"><span class="text-muted">Total faturado</span><div class="fw-semibold">R$ {{ total_faturado|moeda }}</div></div>
+          <div class="col-md-4"><span class="text-muted">Total recebido</span><div class="fw-semibold text-success">R$ {{ total_recebido|moeda }}</div></div>
+          <div class="col-md-4"><span class="text-muted">Saldo a receber</span><div class="fw-semibold text-danger">R$ {{ saldo_receber|moeda }}</div></div>
+        </div>
+      </div>
       <div class="card-body p-0">
         <table class="table table-sm mb-0 align-middle">
           <thead><tr><th>Ordem</th><th>Status</th><th>NF</th><th class="text-end">Valor</th><th></th></tr></thead>
@@ -139,7 +150,7 @@
               <td>#{{ fat.numero }}</td>
               <td><span class="badge badge-status-{{ fat.status }}">{{ fat.get_status_display }}</span></td>
               <td>{{ fat.numero_nota_fiscal|default:"-" }}</td>
-              <td class="text-end">R$ {{ fat.valor|floatformat:2 }}</td>
+              <td class="text-end">R$ {{fat.valor|moeda }}</td>
               <td class="text-end">
                 <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{% url 'faturamento_pdf' fat.pk %}"><i class="bi bi-filetype-pdf"></i></a>
                 <a class="btn btn-sm btn-outline-primary" href="{% url 'faturamento_editar' fat.pk %}"><i class="bi bi-pencil"></i></a>
@@ -162,43 +173,59 @@
     <div class="card">
       <div class="card-header bg-white"><strong>Orçamento</strong></div>
       <div class="card-body">
-        <div class="d-flex justify-content-between"><span>Serviços</span><strong>R$ {{ ordem.valor_servicos_total|floatformat:2 }}</strong></div>
-        <div class="d-flex justify-content-between"><span>Materiais</span><strong>R$ {{ ordem.valor_materiais_total|floatformat:2 }}</strong></div>
-        <div class="d-flex justify-content-between"><span>Terceiros</span><strong>R$ {{ ordem.custo_terceiros|floatformat:2 }}</strong></div>
-        <div class="d-flex justify-content-between"><span>Desconto</span><strong>R$ {{ ordem.desconto|floatformat:2 }}</strong></div>
+        <div class="d-flex justify-content-between"><span>Serviços</span><strong>R$ {{ordem.valor_servicos_total|moeda }}</strong></div>
+        <div class="d-flex justify-content-between"><span>Materiais/peças</span><strong>R$ {{ordem.valor_materiais_total|moeda }}</strong></div>
+        <div class="d-flex justify-content-between"><span>Terceiros</span><strong>R$ {{ordem.custo_terceiros|moeda }}</strong></div>
+        <div class="d-flex justify-content-between"><span>Desconto</span><strong>R$ {{ordem.desconto|moeda }}</strong></div>
         <hr>
-        <div class="d-flex justify-content-between fs-5"><span>Total</span><strong>R$ {{ ordem.valor_total|floatformat:2 }}</strong></div>
+        <div class="d-flex justify-content-between fs-5"><span>Total</span><strong>R$ {{ordem.valor_total|moeda }}</strong></div>
         <hr>
         <div class="d-flex justify-content-between"><span>Forma do orçamento</span><strong>{{ ordem.get_forma_pagamento_orcamento_display }}</strong></div>
         {% if ordem.forma_pagamento_orcamento == 'CARTAO' or ordem.forma_pagamento_orcamento == 'BOLETO' %}
-        <div class="d-flex justify-content-between"><span>Parcelamento</span><strong>{{ ordem.parcelas_orcamento }}x de R$ {{ ordem.valor_parcela_orcamento|floatformat:2 }}</strong></div>
+        <div class="d-flex justify-content-between"><span>Parcelamento</span><strong>{{ ordem.parcelas_orcamento }}x de R$ {{ordem.valor_parcela_orcamento|moeda }}</strong></div>
         {% endif %}
         <hr>
-        <div class="d-flex justify-content-between text-success"><span>Pago</span><strong>R$ {{ ordem.saldo_pago|floatformat:2 }}</strong></div>
-        <div class="d-flex justify-content-between text-danger"><span>Pendente</span><strong>R$ {{ ordem.saldo_pendente|floatformat:2 }}</strong></div>
+        <div class="d-flex justify-content-between text-success"><span>Pago</span><strong>R$ {{ordem.saldo_pago|moeda }}</strong></div>
+        <div class="d-flex justify-content-between text-danger"><span>Pendente</span><strong>R$ {{ordem.saldo_pendente|moeda }}</strong></div>
       </div>
     </div>
     {% endif %}
-    <div class="card mt-3">
-      <div class="card-header bg-white"><strong>Histórico de ações</strong></div>
-      <div class="card-body p-0">
-        <table class="table table-sm mb-0 align-middle">
-          <thead><tr><th>Data</th><th>Ação</th><th>Usuário</th></tr></thead>
-          <tbody>
+    <div class="card mt-3 border-0 shadow-sm">
+      <div class="card-body py-3">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+          <div>
+            <div class="small text-muted">Histórico de ações</div>
+            {% with ultima=atividades.0 %}
+              {% if ultima %}
+              <div class="small">
+                <span class="fw-semibold">{{ ultima.get_acao_display }}</span>
+                <span class="text-muted">por {{ ultima.usuario.get_full_name|default:ultima.usuario.username|default:"Sistema" }} em {{ ultima.criado_em|date:"d/m/Y H:i" }}</span>
+              </div>
+              {% else %}
+              <div class="small text-muted">Nenhuma ação registrada</div>
+              {% endif %}
+            {% endwith %}
+          </div>
+          <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#historico-acoes" aria-expanded="false" aria-controls="historico-acoes">
+            Ver histórico
+          </button>
+        </div>
+        <div class="collapse mt-3" id="historico-acoes">
+          <div class="list-group list-group-flush small">
             {% for atividade in atividades %}
-            <tr>
-              <td>{{ atividade.criado_em|date:"d/m/Y H:i" }}</td>
-              <td>
-                <div class="fw-semibold">{{ atividade.get_acao_display }}</div>
-                <div class="text-muted small">{{ atividade.descricao|default:"-" }}</div>
-              </td>
-              <td>{{ atividade.usuario.get_full_name|default:atividade.usuario.username|default:"Sistema" }}</td>
-            </tr>
+            <div class="list-group-item px-0">
+              <div class="d-flex justify-content-between gap-2">
+                <span class="fw-semibold">{{ atividade.get_acao_display }}</span>
+                <span class="text-muted text-nowrap">{{ atividade.criado_em|date:"d/m/Y H:i" }}</span>
+              </div>
+              <div class="text-muted">{{ atividade.descricao|default:"-" }}</div>
+              <div class="text-muted">Usuário: {{ atividade.usuario.get_full_name|default:atividade.usuario.username|default:"Sistema" }}</div>
+            </div>
             {% empty %}
-            <tr><td colspan="3" class="text-center text-muted py-3">Nenhuma ação registrada</td></tr>
+            <div class="text-muted">Nenhuma ação registrada.</div>
             {% endfor %}
-          </tbody>
-        </table>
+          </div>
+        </div>
       </div>
     </div>
   </div>

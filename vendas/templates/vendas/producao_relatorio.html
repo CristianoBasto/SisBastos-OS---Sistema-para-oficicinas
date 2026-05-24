@@ -1,6 +1,6 @@
 {% extends 'vendas/base.html' %}
-{% block title %}Produtividade{% endblock %}
-{% block page_title %}<i class="bi bi-clipboard-data me-2"></i>Produtividade da Produção{% endblock %}
+{% block title %}Desempenho{% endblock %}
+{% block page_title %}<i class="bi bi-clipboard-data me-2"></i>Desempenho da Execução{% endblock %}
 {% block content %}
 <div class="card mb-3">
   <div class="card-body">
@@ -15,8 +15,8 @@
 
 <div class="row g-3 mb-3">
   <div class="col-md-3"><div class="stat-card"><div class="stat-label">Finalizadas no período</div><div class="stat-value">{{ finalizadas.count }}</div></div></div>
-  <div class="col-md-3"><div class="stat-card" style="border-left-color:#3b82f6;"><div class="stat-label">Em produção</div><div class="stat-value">{{ em_producao.count }}</div></div></div>
-  <div class="col-md-3"><div class="stat-card" style="border-left-color:#8b5cf6;"><div class="stat-label">Aguardando material</div><div class="stat-value">{{ aguardando_material.count }}</div></div></div>
+  <div class="col-md-3"><div class="stat-card" style="border-left-color:#3b82f6;"><div class="stat-label">Em execução</div><div class="stat-value">{{ em_producao.count }}</div></div></div>
+  <div class="col-md-3"><div class="stat-card" style="border-left-color:#8b5cf6;"><div class="stat-label">Aguardando peça</div><div class="stat-value">{{ aguardando_material.count }}</div></div></div>
   <div class="col-md-3"><div class="stat-card" style="border-left-color:#ef4444;"><div class="stat-label">Atrasadas</div><div class="stat-value">{{ atrasadas.count }}</div></div></div>
 </div>
 
@@ -25,9 +25,9 @@
     <div class="card h-100">
       <div class="card-header bg-white"><strong>Indicadores</strong></div>
       <div class="card-body">
-        <div class="d-flex justify-content-between border-bottom py-2"><span>Tempo médio de produção</span><strong>{% if tempo_medio_horas %}{{ tempo_medio_horas|floatformat:1 }} h{% else %}-{% endif %}</strong></div>
+        <div class="d-flex justify-content-between border-bottom py-2"><span>Tempo médio de execução</span><strong>{% if tempo_medio_horas %}{{ tempo_medio_horas|floatformat:1 }} h{% else %}-{% endif %}</strong></div>
         <div class="d-flex justify-content-between border-bottom py-2"><span>OS em execução agora</span><strong>{{ em_producao.count }}</strong></div>
-        <div class="d-flex justify-content-between border-bottom py-2"><span>OS aguardando material</span><strong>{{ aguardando_material.count }}</strong></div>
+        <div class="d-flex justify-content-between border-bottom py-2"><span>OS aguardando peça</span><strong>{{ aguardando_material.count }}</strong></div>
         <div class="d-flex justify-content-between py-2"><span>OS atrasadas abertas</span><strong>{{ atrasadas.count }}</strong></div>
       </div>
     </div>
@@ -40,7 +40,7 @@
           <thead><tr><th>Serviço</th><th class="text-end">Qtd</th><th class="text-end">Total</th></tr></thead>
           <tbody>
             {% for item in ranking_servicos %}
-            <tr><td>{{ item.servico__nome }}</td><td class="text-end">{{ item.qtd }}</td><td class="text-end">R$ {{ item.total|floatformat:2 }}</td></tr>
+            <tr><td>{{ item.servico__nome }}</td><td class="text-end">{{ item.qtd }}</td><td class="text-end">R$ {{item.total|moeda }}</td></tr>
             {% empty %}
             <tr><td colspan="3" class="text-center text-muted py-3">Sem serviços finalizados no período</td></tr>
             {% endfor %}

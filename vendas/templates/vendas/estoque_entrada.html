@@ -63,7 +63,7 @@
               <td class="small">{{ e.data_entrada|date:"d/m/Y H:i" }}</td>
               <td>{{ e.produto.nome|truncatechars:25 }}</td>
               <td class="text-end">{{ e.quantidade|floatformat:0 }}</td>
-              <td class="text-end">R$ {{ e.preco_custo|floatformat:2 }}</td>
+              <td class="text-end">R$ {{e.preco_custo|moeda }}</td>
               <td>{{ e.fornecedor|default:"-"|truncatechars:18 }}</td>
             </tr>
             {% empty %}

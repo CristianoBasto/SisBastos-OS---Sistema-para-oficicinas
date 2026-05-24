@@ -1,5 +1,5 @@
 """
-Django settings para Gestão de Tornearia.
+Django settings para SisBastos OS.
 """
 import os
 from pathlib import Path
@@ -60,6 +60,9 @@ TEMPLATES = [
         'DIRS': [BASE_DIR / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
+            'builtins': [
+                'vendas.templatetags.vendas_format',
+            ],
             'context_processors': [
                 'django.template.context_processors.debug',
                 'django.template.context_processors.request',

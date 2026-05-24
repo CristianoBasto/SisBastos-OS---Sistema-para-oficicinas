@@ -1,6 +1,6 @@
 {% extends 'vendas/base.html' %}
-{% block title %}Movimentações de Materiais{% endblock %}
-{% block page_title %}<i class="bi bi-clock-history me-2"></i>Movimentações de Materiais{% endblock %}
+{% block title %}Movimentações de Materiais/Peças{% endblock %}
+{% block page_title %}<i class="bi bi-clock-history me-2"></i>Movimentações de Materiais/Peças{% endblock %}
 {% block content %}
 <div class="card">
   <div class="card-header bg-white">
@@ -24,7 +24,7 @@
         </select>
       </div>
       <div class="col-md-2"><button class="btn btn-outline-secondary"><i class="bi bi-funnel"></i> Filtrar</button></div>
-      <div class="col-md-2 text-end"><a class="btn btn-outline-primary" href="{% url 'material_lista' %}"><i class="bi bi-box-seam"></i> Materiais</a></div>
+      <div class="col-md-2 text-end"><a class="btn btn-outline-primary" href="{% url 'material_lista' %}"><i class="bi bi-box-seam"></i> Materiais/Peças</a></div>
     </form>
   </div>
   <div class="card-body p-0">

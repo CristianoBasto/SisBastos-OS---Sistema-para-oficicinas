@@ -3,8 +3,8 @@
 {% block page_title %}<i class="bi bi-calendar2-check me-2"></i>Contas a Receber{% endblock %}
 {% block content %}
 <div class="row g-3 mb-3">
-  <div class="col-md-4"><div class="stat-card"><div class="stat-label">Pendente</div><div class="stat-value">R$ {{ total_pendente|floatformat:2 }}</div></div></div>
-  <div class="col-md-4"><div class="stat-card"><div class="stat-label">Atrasado</div><div class="stat-value text-danger">R$ {{ total_atrasado|floatformat:2 }}</div></div></div>
+  <div class="col-md-4"><div class="stat-card"><div class="stat-label">Pendente</div><div class="stat-value">R$ {{total_pendente|moeda }}</div></div></div>
+  <div class="col-md-4"><div class="stat-card"><div class="stat-label">Atrasado</div><div class="stat-value text-danger">R$ {{total_atrasado|moeda }}</div></div></div>
   <div class="col-md-4"><div class="stat-card"><div class="stat-label">OF a receber</div><div class="stat-value">{{ faturamentos_a_receber|length }}</div></div></div>
 </div>
 
@@ -24,7 +24,7 @@
           <td>{{ p.ordem.cliente.nome }}</td>
           <td>{{ p.get_forma_pagamento_display }}{% if p.parcelas > 1 %} {{ p.parcelas }}x{% endif %}</td>
           <td><span class="badge badge-status-{{ p.status }}">{{ p.get_status_display }}</span></td>
-          <td class="text-end">R$ {{ p.valor|floatformat:2 }}</td>
+          <td class="text-end">R$ {{p.valor|moeda }}</td>
           <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{% url 'pagamento_editar' p.pk %}"><i class="bi bi-pencil"></i> Baixar</a></td>
         </tr>
         {% empty %}
@@ -47,9 +47,9 @@
           <td><a href="{% url 'ordem_detalhe' fat.ordem.pk %}">#{{ fat.ordem.numero }}</a></td>
           <td>{{ fat.ordem.cliente.nome }}</td>
           <td><span class="badge badge-status-{{ fat.status }}">{{ fat.get_status_display }}</span></td>
-          <td class="text-end">R$ {{ fat.ordem.valor_total|floatformat:2 }}</td>
-          <td class="text-end">R$ {{ fat.ordem.saldo_pago|floatformat:2 }}</td>
-          <td class="text-end fw-semibold">R$ {{ fat.ordem.saldo_pendente|floatformat:2 }}</td>
+          <td class="text-end">R$ {{fat.ordem.valor_total|moeda }}</td>
+          <td class="text-end">R$ {{fat.ordem.saldo_pago|moeda }}</td>
+          <td class="text-end fw-semibold">R$ {{fat.ordem.saldo_pendente|moeda }}</td>
           <td class="text-end"><a class="btn btn-sm btn-success" href="{% url 'pagamento_faturamento_novo' fat.pk %}"><i class="bi bi-cash"></i> Gerar</a></td>
         </tr>
         {% empty %}

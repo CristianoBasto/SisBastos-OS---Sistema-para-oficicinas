@@ -40,7 +40,7 @@ def gerar_relatorio_estoque_pdf(context):
     commands.append(_line(_money(context["valor_total_estoque"]), MARGIN + 14, y - 58, 13, True, (1, 1, 1)))
     commands.append(_line("Valor movimentado", MARGIN + 190, y - 38, 8, False, (0.86, 0.88, 0.90)))
     commands.append(_line(_money(context["valor_total_movimentado"]), MARGIN + 190, y - 58, 13, True, (1, 1, 1)))
-    commands.append(_line("Materiais movimentados", MARGIN + 360, y - 38, 8, False, (0.86, 0.88, 0.90)))
+    commands.append(_line("Materiais/pecas movimentados", MARGIN + 360, y - 38, 8, False, (0.86, 0.88, 0.90)))
     commands.append(_line(str(context["materiais_movimentados"]), MARGIN + 360, y - 58, 13, True, (1, 1, 1)))
     y -= 106
 
@@ -65,7 +65,7 @@ def gerar_relatorio_estoque_pdf(context):
         commands.append(_stroke_rect(MARGIN, ypos - 18, box_w, 24))
         headers = [
             ("Data", MARGIN + 8),
-            ("Material", MARGIN + 82),
+            ("Material/Peca", MARGIN + 82),
             ("Tipo", MARGIN + 214),
             ("Qtd", MARGIN + 300),
             ("Vlr unit.", MARGIN + 350),
@@ -85,7 +85,7 @@ def gerar_relatorio_estoque_pdf(context):
 
     for mov in linhas:
         if y < 52:
-            commands.append(_line("G2 Torneadora", MARGIN, 22, 8, True, (0.32, 0.36, 0.40)))
+            commands.append(_line("SisBastos OS", MARGIN, 22, 8, True, (0.32, 0.36, 0.40)))
             pages.append(b"".join(commands))
             commands, y = _nova_pagina("RELATORIO DE ESTOQUE", "Continuacao")
             cabecalho_tabela(y)
@@ -101,6 +101,6 @@ def gerar_relatorio_estoque_pdf(context):
         commands.append(_line(_qtd(mov.estoque_posterior), MARGIN + 486, y, 7))
         y -= 16
 
-    commands.append(_line("G2 Torneadora", MARGIN, 22, 8, True, (0.32, 0.36, 0.40)))
+    commands.append(_line("SisBastos OS", MARGIN, 22, 8, True, (0.32, 0.36, 0.40)))
     pages.append(b"".join(commands))
     return _build_pdf(pages)

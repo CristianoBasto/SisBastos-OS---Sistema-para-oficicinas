@@ -2,7 +2,7 @@ from django.contrib import admin
 from .models import (
     Comprador, Categoria, Produto, EntradaEstoque,
     Venda, ItemVenda, FormaPagamento,
-    Cliente, ServicoPeca, Material, MovimentacaoMaterial,
+    Cliente, Veiculo, ServicoPeca, Material, MovimentacaoMaterial,
     OrdemServico, OrdemServicoItem, OrdemServicoMaterial, Pagamento, OrdemFaturamento, RegistroAtividade
 )
 
@@ -67,10 +67,17 @@ class ClienteAdmin(admin.ModelAdmin):
     search_fields = ['nome', 'documento', 'responsavel', 'telefone', 'email']
 
 
+@admin.register(Veiculo)
+class VeiculoAdmin(admin.ModelAdmin):
+    list_display = ['placa', 'cliente', 'marca', 'modelo', 'ano', 'quilometragem', 'ativo']
+    list_filter = ['ativo', 'marca', 'ano']
+    search_fields = ['placa', 'cliente__nome', 'marca', 'modelo', 'chassi']
+
+
 @admin.register(ServicoPeca)
 class ServicoPecaAdmin(admin.ModelAdmin):
-    list_display = ['codigo', 'nome', 'valor_base', 'tempo_estimado_horas', 'ativo']
-    list_filter = ['ativo']
+    list_display = ['codigo', 'nome', 'categoria', 'valor_base', 'tempo_estimado_horas', 'ativo']
+    list_filter = ['ativo', 'categoria']
     search_fields = ['codigo', 'nome', 'descricao']
 
 
@@ -119,9 +126,9 @@ class OrdemServicoMaterialInline(admin.TabularInline):
 
 @admin.register(OrdemServico)
 class OrdemServicoAdmin(admin.ModelAdmin):
-    list_display = ['numero', 'cliente', 'titulo', 'status', 'prioridade', 'prazo_entrega', 'materiais_baixados', 'producao_inicio', 'producao_fim', 'valor_total']
-    list_filter = ['status', 'prioridade', 'prazo_entrega', 'materiais_baixados', 'checklist_pronto_entrega']
-    search_fields = ['numero', 'cliente__nome', 'titulo', 'servico__nome']
+    list_display = ['numero', 'cliente', 'veiculo', 'titulo', 'status', 'prioridade', 'prazo_entrega', 'materiais_baixados', 'producao_inicio', 'producao_fim', 'valor_total']
+    list_filter = ['status', 'prioridade', 'prazo_entrega', 'materiais_baixados', 'checklist_pronto_entrega', 'checklist_freios', 'checklist_luzes']
+    search_fields = ['numero', 'cliente__nome', 'veiculo__placa', 'veiculo__modelo', 'titulo', 'servico__nome']
     readonly_fields = ['valor_total', 'data_abertura']
     inlines = [OrdemServicoItemInline, OrdemServicoMaterialInline, OrdemFaturamentoInline, PagamentoInline, RegistroAtividadeInline]
 

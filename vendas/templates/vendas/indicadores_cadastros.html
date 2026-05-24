@@ -33,7 +33,7 @@
               <td>{{ item.nome|truncatechars:34 }}</td>
               <td class="text-end">{{ item.quantidade|floatformat:2 }}</td>
               <td class="text-end">{{ item.ordens }}</td>
-              <td class="text-end">R$ {{ item.total|floatformat:2 }}</td>
+              <td class="text-end">R$ {{item.total|moeda }}</td>
             </tr>
             {% empty %}
             <tr><td colspan="5" class="text-center text-muted py-3">Sem peças/serviços no período</td></tr>
@@ -45,10 +45,10 @@
   </div>
   <div class="col-lg-6">
     <div class="card h-100">
-      <div class="card-header bg-white"><strong>Materiais mais consumidos para reposição</strong></div>
+      <div class="card-header bg-white"><strong>Materiais/peças mais consumidos para reposição</strong></div>
       <div class="card-body p-0">
         <table class="table table-sm mb-0 align-middle">
-          <thead><tr><th>Código</th><th>Material</th><th class="text-end">Consumo</th><th class="text-end">Estoque</th><th class="text-end">Mín.</th></tr></thead>
+          <thead><tr><th>Código</th><th>Material/Peça</th><th class="text-end">Consumo</th><th class="text-end">Estoque</th><th class="text-end">Mín.</th></tr></thead>
           <tbody>
             {% for item in materiais_mais_consumidos %}
             <tr class="{% if item.estoque_baixo %}table-warning{% endif %}">
@@ -59,7 +59,7 @@
               <td class="text-end">{{ item.estoque_minimo|floatformat:2 }}</td>
             </tr>
             {% empty %}
-            <tr><td colspan="5" class="text-center text-muted py-3">Sem materiais consumidos no período</td></tr>
+            <tr><td colspan="5" class="text-center text-muted py-3">Sem materiais/peças consumidos no período</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -123,7 +123,7 @@
   </div>
   <div class="col-lg-6">
     <div class="card h-100">
-      <div class="card-header bg-white"><strong>Gráfico de consumo de materiais</strong></div>
+      <div class="card-header bg-white"><strong>Gráfico de consumo de materiais/peças</strong></div>
       <div class="card-body">
         <div class="vertical-chart">
         {% for item in materiais_mais_consumidos|slice:":8" %}

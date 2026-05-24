@@ -55,7 +55,7 @@ def gerar_relatorio_pagamentos_pdf(pagamentos, filtros):
 
     for pagamento in pagamentos:
         if y < 72:
-            commands.append(_line("G2 Torneadora", MARGIN, 32, 8, True, (0.32, 0.36, 0.40)))
+            commands.append(_line("SisBastos OS", MARGIN, 32, 8, True, (0.32, 0.36, 0.40)))
             pages.append(b"".join(commands))
             commands, y = _novo_conteudo()
             commands.append(_line("Continuação do relatório", MARGIN, y, 11, True))
@@ -73,7 +73,7 @@ def gerar_relatorio_pagamentos_pdf(pagamentos, filtros):
     if not pagamentos:
         commands.append(_line("Nenhum pagamento encontrado para os filtros selecionados.", MARGIN + 12, y, 10))
 
-    commands.append(_line("G2 Torneadora", MARGIN, 32, 8, True, (0.32, 0.36, 0.40)))
+    commands.append(_line("SisBastos OS", MARGIN, 32, 8, True, (0.32, 0.36, 0.40)))
     pages.append(b"".join(commands))
     return _build_pdf(pages)
 
@@ -108,7 +108,7 @@ def gerar_recibo_pagamento_pdf(pagamento):
     y -= 72
     commands.append(_hline(MARGIN + 60, MARGIN + 240, y))
     commands.append(_hline(PAGE_WIDTH - MARGIN - 240, PAGE_WIDTH - MARGIN - 60, y))
-    commands.append(_line("G2 Torneadora", MARGIN + 105, y - 14, 8))
+    commands.append(_line("SisBastos OS", MARGIN + 105, y - 14, 8))
     commands.append(_line("Cliente", PAGE_WIDTH - MARGIN - 160, y - 14, 8))
-    commands.append(_line("G2 Torneadora", MARGIN, 32, 8, True, (0.32, 0.36, 0.40)))
+    commands.append(_line("SisBastos OS", MARGIN, 32, 8, True, (0.32, 0.36, 0.40)))
     return _build_pdf([b"".join(commands)])

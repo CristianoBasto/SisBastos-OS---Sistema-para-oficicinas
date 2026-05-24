@@ -9,18 +9,45 @@
       <div class="col-md-5">
         <label class="form-label">Cliente</label>
         <input type="hidden" name="cliente" id="cliente-id" value="{{ obj.cliente_id|default:'' }}">
-        <input class="form-control" id="cliente-busca" list="clientes-lista" autocomplete="off" placeholder="Digite o código ou nome do cliente" value="{% if obj %}#{{ obj.cliente.codigo }} - {{ obj.cliente.nome }}{% endif %}" required>
+        <input class="form-control" id="cliente-busca" list="clientes-lista" autocomplete="off" placeholder="Digite o código ou nome do cliente" value="{% if obj %}{{ obj.cliente.codigo }} - {{ obj.cliente.nome }}{% endif %}" {% if obj %}disabled{% endif %} required>
         <datalist id="clientes-lista">
           {% for c in clientes %}
-          <option value="#{{ c.codigo }} - {{ c.nome }}" data-id="{{ c.pk }}"></option>
+          <option value="{{ c.codigo }} - {{ c.nome }}" data-id="{{ c.pk }}"></option>
           {% endfor %}
         </datalist>
-        <div class="form-text">Pesquise pelo código do cliente ou pelo nome.</div>
+        <div class="form-text">{% if obj %}Cliente bloqueado após a criação da OS.{% else %}Pesquise pelo código do cliente ou pelo nome.{% endif %}</div>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label">Veículo</label>
+        <div class="input-group">
+          {% if obj %}<input type="hidden" name="veiculo" value="{{ obj.veiculo_id|default:'' }}">{% endif %}
+          <select class="form-select" name="veiculo" id="veiculo-select" {% if obj %}disabled{% endif %}>
+            <option value="">Sem veículo</option>
+            {% for veiculo in veiculos %}
+            <option value="{{ veiculo.pk }}" data-cliente="{{ veiculo.cliente_id }}" {% if obj.veiculo_id == veiculo.pk %}selected{% endif %}>{{ veiculo.placa }} - {{ veiculo.modelo }}</option>
+            {% endfor %}
+          </select>
+          {% if not obj %}<a class="btn btn-outline-secondary" href="{% url 'veiculo_novo' %}" title="Cadastrar veículo"><i class="bi bi-plus"></i></a>{% endif %}
+        </div>
+        <div class="form-text">{% if obj %}Veículo bloqueado após a criação da OS.{% else %}A lista muda conforme o cliente selecionado.{% endif %}</div>
       </div>
       <input type="hidden" name="servico" id="servico-principal" value="{% if obj %}{{ obj.servico_id }}{% elif servicos %}{{ servicos.0.pk }}{% endif %}">
-      <div class="col-md-5"><label class="form-label">Serviço principal</label><input class="form-control" name="titulo" value="{{ obj.titulo|default:'' }}" placeholder="Descreva o serviço principal da ordem" required></div>
+      <div class="col-md-4"><label class="form-label">Serviço principal</label><input class="form-control text-uppercase" name="titulo" id="servico-principal-texto" value="{{ obj.titulo|default:'' }}" placeholder="Descreva o serviço principal da ordem" required></div>
       <div class="col-md-2"><label class="form-label">Prazo</label><input type="date" class="form-control" name="prazo_entrega" value="{{ obj.prazo_entrega|date:'Y-m-d' }}"></div>
-      <div class="col-md-3"><label class="form-label">Status</label><select class="form-select" name="status">{% for v,l in status_choices %}<option value="{{ v }}" {% if obj.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-md-3">
+        <label class="form-label">Status</label>
+        {% if obj %}
+          {% if pode_alterar_status %}
+            <select class="form-select" name="status">{% for v,l in status_choices %}<option value="{{ v }}" {% if obj.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+          {% else %}
+            <input type="hidden" name="status" value="{{ obj.status }}">
+            <input class="form-control" value="{{ obj.get_status_display }}" disabled>
+          {% endif %}
+        {% else %}
+          <input type="hidden" name="status" value="ORCAMENTO">
+          <input class="form-control" value="Aguardando Aprovação" disabled>
+        {% endif %}
+      </div>
       <div class="col-md-3"><label class="form-label">Prioridade</label><select class="form-select" name="prioridade">{% for v,l in prioridade_choices %}<option value="{{ v }}" {% if obj.prioridade == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
       <div class="col-md-4"><label class="form-label">Terceiros</label><input class="form-control" name="custo_terceiros" value="{{ obj.custo_terceiros|default:'0' }}"></div>
       <div class="col-md-4">
@@ -28,7 +55,6 @@
         <input class="form-control" name="desconto" value="{{ obj.desconto|default:'0' }}">
         <div class="form-text">À vista permite desconto digitado de até 5% do orçamento.</div>
       </div>
-      <div class="col-md-4"><label class="form-label">Desenho/Referência</label><input type="file" class="form-control" name="desenho_referencia"></div>
       <div class="col-md-4">
         <label class="form-label">Forma de pagamento do orçamento</label>
         <select class="form-select" name="forma_pagamento_orcamento" id="forma-orcamento">
@@ -78,12 +104,12 @@
       <div class="col-12">
         <div class="card border">
           <div class="card-header bg-white d-flex justify-content-between align-items-center">
-            <strong>Materiais do orçamento</strong>
-            <button class="btn btn-sm btn-outline-primary" type="button" id="adicionar-material"><i class="bi bi-plus"></i> Material</button>
+            <strong>Materiais/peças do orçamento</strong>
+            <button class="btn btn-sm btn-outline-primary" type="button" id="adicionar-material"><i class="bi bi-plus"></i> Material/Peça</button>
           </div>
           <div class="card-body p-0">
             <table class="table table-sm mb-0 align-middle">
-              <thead><tr><th style="width:30%">Material</th><th>Descrição</th><th style="width:90px">Qtd</th><th style="width:140px">Valor unit.</th><th style="width:46px"></th></tr></thead>
+              <thead><tr><th style="width:30%">Material/Peça</th><th>Descrição</th><th style="width:90px">Qtd</th><th style="width:140px">Valor unit.</th><th style="width:46px"></th></tr></thead>
               <tbody id="itens-material">
                 {% if obj and obj.itens_material.all %}
                   {% for item in obj.itens_material.all %}
@@ -109,20 +135,21 @@
           </div>
         </div>
       </div>
-      <div class="col-md-6"><label class="form-label">Medidas</label><textarea class="form-control" name="medidas" rows="5">{{ obj.medidas|default:'' }}</textarea></div>
-      <div class="col-md-6"><label class="form-label">Observações técnicas</label><textarea class="form-control" name="observacoes_tecnicas" rows="5">{{ obj.observacoes_tecnicas|default:'' }}</textarea></div>
+      <div class="col-md-3"><label class="form-label">Km de entrada</label><input type="number" class="form-control" name="km_entrada" value="{{ obj.km_entrada|default:'' }}" min="0"></div>
+      <div class="col-md-9"><label class="form-label">Diagnóstico</label><input class="form-control" name="diagnostico" value="{{ obj.diagnostico|default:'' }}" placeholder="Diagnóstico inicial do veículo"></div>
       <div class="col-12">
         <div class="card border">
-          <div class="card-header bg-white"><strong>Produção</strong></div>
+          <div class="card-header bg-white"><strong>Checklist automotivo</strong></div>
           <div class="card-body">
-            <div class="row g-3">
-              <div class="col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="checklist_material_separado" {% if obj.checklist_material_separado %}checked{% endif %}> <span class="form-check-label">Material separado</span></label></div>
-              <div class="col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="checklist_peca_medida" {% if obj.checklist_peca_medida %}checked{% endif %}> <span class="form-check-label">Peça medida</span></label></div>
-              <div class="col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="checklist_servico_iniciado" {% if obj.checklist_servico_iniciado %}checked{% endif %}> <span class="form-check-label">Serviço iniciado</span></label></div>
-              <div class="col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="checklist_conferencia_final" {% if obj.checklist_conferencia_final %}checked{% endif %}> <span class="form-check-label">Conferência final</span></label></div>
-              <div class="col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="checklist_pronto_entrega" {% if obj.checklist_pronto_entrega %}checked{% endif %}> <span class="form-check-label">Pronto para entrega</span></label></div>
-              <div class="col-md-4"><label class="form-label">Foto da peça</label><input type="file" class="form-control" name="foto_peca">{% if obj.foto_peca %}<div class="form-text"><a href="{{ obj.foto_peca.url }}" target="_blank">Abrir foto atual</a></div>{% endif %}</div>
-              <div class="col-12"><label class="form-label">Observação interna da produção</label><textarea class="form-control" name="observacao_interna" rows="3">{{ obj.observacao_interna|default:'' }}</textarea></div>
+            <div class="row g-2">
+              <div class="col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="checklist_oleo" {% if obj.checklist_oleo %}checked{% endif %}> Óleo</label></div>
+              <div class="col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="checklist_pneus" {% if obj.checklist_pneus %}checked{% endif %}> Pneus</label></div>
+              <div class="col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="checklist_freios" {% if obj.checklist_freios %}checked{% endif %}> Freios</label></div>
+              <div class="col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="checklist_suspensao" {% if obj.checklist_suspensao %}checked{% endif %}> Suspensão</label></div>
+              <div class="col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="checklist_bateria" {% if obj.checklist_bateria %}checked{% endif %}> Bateria</label></div>
+              <div class="col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="checklist_luzes" {% if obj.checklist_luzes %}checked{% endif %}> Luzes</label></div>
+              <div class="col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="checklist_arrefecimento" {% if obj.checklist_arrefecimento %}checked{% endif %}> Arrefecimento</label></div>
+              <div class="col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="checklist_entrada_saida" {% if obj.checklist_entrada_saida %}checked{% endif %}> Entrada/Saída</label></div>
             </div>
           </div>
         </div>
@@ -141,7 +168,10 @@
   const clienteBusca = document.getElementById('cliente-busca');
   const clienteId = document.getElementById('cliente-id');
   const clientes = Array.from(document.querySelectorAll('#clientes-lista option'));
+  const veiculoSelect = document.getElementById('veiculo-select');
+  const veiculoOptions = Array.from(veiculoSelect.querySelectorAll('option'));
   const servicoPrincipal = document.getElementById('servico-principal');
+  const servicoPrincipalTexto = document.getElementById('servico-principal-texto');
   const itensServico = document.getElementById('itens-servico');
   const adicionarServico = document.getElementById('adicionar-servico');
   const itensMaterial = document.getElementById('itens-material');
@@ -158,10 +188,33 @@
   formaOrcamento.addEventListener('change', atualizarParcelasOrcamento);
   atualizarParcelasOrcamento();
 
+  servicoPrincipalTexto.addEventListener('input', () => {
+    const inicio = servicoPrincipalTexto.selectionStart;
+    const fim = servicoPrincipalTexto.selectionEnd;
+    servicoPrincipalTexto.value = servicoPrincipalTexto.value.toUpperCase();
+    servicoPrincipalTexto.setSelectionRange(inicio, fim);
+  });
+
   function atualizarClienteSelecionado() {
     const valor = clienteBusca.value.trim().toLowerCase();
     const selecionado = clientes.find(option => option.value.trim().toLowerCase() === valor);
     clienteId.value = selecionado ? selecionado.dataset.id : '';
+    filtrarVeiculos();
+  }
+
+  function filtrarVeiculos() {
+    const clienteSelecionado = clienteId.value;
+    veiculoOptions.forEach((option) => {
+      if (!option.value) {
+        option.hidden = false;
+        return;
+      }
+      option.hidden = Boolean(clienteSelecionado) && option.dataset.cliente !== clienteSelecionado;
+    });
+    const atual = veiculoSelect.selectedOptions[0];
+    if (atual && atual.hidden) {
+      veiculoSelect.value = '';
+    }
   }
 
   clienteBusca.addEventListener('input', atualizarClienteSelecionado);

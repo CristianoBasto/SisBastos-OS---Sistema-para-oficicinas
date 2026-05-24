@@ -1,5 +1,7 @@
+import re
 from django.db import models
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from decimal import Decimal
 
@@ -253,7 +255,7 @@ class ItemVenda(models.Model):
 
 
 class Cliente(models.Model):
-    """Cadastro de clientes da tornearia."""
+    """Cadastro de clientes."""
     codigo = models.PositiveIntegerField(unique=True, null=True, blank=True, verbose_name='Código')
     nome = models.CharField(max_length=150, verbose_name='Nome/Razão Social')
     documento = models.CharField(max_length=20, blank=True, verbose_name='CPF/CNPJ')
@@ -274,19 +276,115 @@ class Cliente(models.Model):
     def __str__(self):
         return f'{self.codigo} - {self.nome}' if self.codigo else self.nome
 
+    @staticmethod
+    def limpar_documento(documento):
+        return re.sub(r'\D', '', documento or '')
+
+    @staticmethod
+    def cpf_valido(cpf):
+        cpf = Cliente.limpar_documento(cpf)
+        if len(cpf) != 11 or cpf == cpf[0] * 11:
+            return False
+        soma = sum(int(cpf[i]) * (10 - i) for i in range(9))
+        digito = (soma * 10) % 11
+        if digito == 10:
+            digito = 0
+        if digito != int(cpf[9]):
+            return False
+        soma = sum(int(cpf[i]) * (11 - i) for i in range(10))
+        digito = (soma * 10) % 11
+        if digito == 10:
+            digito = 0
+        return digito == int(cpf[10])
+
+    @staticmethod
+    def cnpj_valido(cnpj):
+        cnpj = Cliente.limpar_documento(cnpj)
+        if len(cnpj) != 14 or cnpj == cnpj[0] * 14:
+            return False
+        pesos_primeiro = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
+        pesos_segundo = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
+        soma = sum(int(cnpj[i]) * pesos_primeiro[i] for i in range(12))
+        resto = soma % 11
+        digito = 0 if resto < 2 else 11 - resto
+        if digito != int(cnpj[12]):
+            return False
+        soma = sum(int(cnpj[i]) * pesos_segundo[i] for i in range(13))
+        resto = soma % 11
+        digito = 0 if resto < 2 else 11 - resto
+        return digito == int(cnpj[13])
+
+    @classmethod
+    def validar_documento(cls, documento):
+        documento_limpo = cls.limpar_documento(documento)
+        if not documento_limpo:
+            return ''
+        if len(documento_limpo) == 11:
+            return '' if cls.cpf_valido(documento_limpo) else 'CPF inválido.'
+        if len(documento_limpo) == 14:
+            return '' if cls.cnpj_valido(documento_limpo) else 'CNPJ inválido.'
+        return 'Informe um CPF com 11 dígitos ou CNPJ com 14 dígitos.'
+
+    def _documento_duplicado(self):
+        documento_limpo = self.limpar_documento(self.documento)
+        if not documento_limpo:
+            return None
+        clientes = self.__class__.objects.exclude(documento='').only('id', 'codigo', 'nome', 'documento')
+        if self.pk:
+            clientes = clientes.exclude(pk=self.pk)
+        for cliente in clientes:
+            if self.limpar_documento(cliente.documento) == documento_limpo:
+                return cliente
+        return None
+
+    def tem_vinculo_operacional(self):
+        if not self.pk:
+            return False
+        return self.ordens.exists() or self.ordens.filter(pagamentos__isnull=False).exists()
+
+    def identificacao_alterada(self):
+        if not self.pk:
+            return False
+        try:
+            original = self.__class__.objects.only('nome', 'documento').get(pk=self.pk)
+        except self.__class__.DoesNotExist:
+            return False
+        nome_alterado = (original.nome or '').strip() != (self.nome or '').strip()
+        documento_alterado = self.limpar_documento(original.documento) != self.limpar_documento(self.documento)
+        return nome_alterado or documento_alterado
+
+    def clean(self):
+        super().clean()
+        if self.tem_vinculo_operacional() and self.identificacao_alterada():
+            raise ValidationError(
+                'Cliente com ordem de serviço ou pagamento vinculado não permite alteração de nome ou CPF/CNPJ.'
+            )
+        erro_documento = self.validar_documento(self.documento)
+        if erro_documento:
+            raise ValidationError({'documento': erro_documento})
+        cliente = self._documento_duplicado()
+        if cliente:
+            raise ValidationError({
+                'documento': f'Este CPF/CNPJ já está cadastrado para o cliente #{cliente.codigo} - {cliente.nome}.'
+            })
+
     @classmethod
     def gerar_codigo(cls):
         maior = cls.objects.aggregate(maior=models.Max('codigo'))['maior'] or 99
         return maior + 1
 
     def save(self, *args, **kwargs):
+        self.documento = self.limpar_documento(self.documento)
+        self.clean()
         if not self.codigo:
             self.codigo = self.gerar_codigo()
         super().save(*args, **kwargs)
 
     @property
     def total_faturado(self):
-        return self.ordens.exclude(status='CANCELADO').aggregate(
+        return self.ordens.filter(status__in=[
+            'APROVADO', 'AGUARDANDO_MATERIAL', 'PRODUCAO', 'FINALIZADO', 'ENTREGUE'
+        ]).aggregate(
             total=models.Sum('valor_total')
         )['total'] or Decimal('0.00')
 
@@ -297,10 +395,69 @@ class Cliente(models.Model):
         ).aggregate(total=models.Sum('valor'))['total'] or Decimal('0.00')
 
 
+class Veiculo(models.Model):
+    """Veículos vinculados aos clientes para ordens de serviço automotivas."""
+    cliente = models.ForeignKey(
+        Cliente, on_delete=models.PROTECT,
+        related_name='veiculos', verbose_name='Cliente'
+    )
+    placa = models.CharField(max_length=10, unique=True, verbose_name='Placa')
+    marca = models.CharField(max_length=80, blank=True, verbose_name='Marca')
+    modelo = models.CharField(max_length=120, verbose_name='Modelo')
+    ano = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name='Ano')
+    cor = models.CharField(max_length=50, blank=True, verbose_name='Cor')
+    chassi = models.CharField(max_length=40, blank=True, verbose_name='Chassi')
+    quilometragem = models.PositiveIntegerField(null=True, blank=True, verbose_name='Quilometragem')
+    observacoes = models.TextField(blank=True, verbose_name='Observações')
+    ativo = models.BooleanField(default=True, verbose_name='Ativo')
+    criado_em = models.DateTimeField(auto_now_add=True, verbose_name='Cadastro')
+
+    class Meta:
+        verbose_name = 'Veículo'
+        verbose_name_plural = 'Veículos'
+        ordering = ['placa']
+
+    def __str__(self):
+        dados = f'{self.placa} - {self.modelo}'
+        return f'{dados} ({self.cliente.nome})' if self.cliente_id else dados
+
+    @property
+    def total_faturado(self):
+        return self.ordens.filter(status__in=[
+            'APROVADO', 'AGUARDANDO_MATERIAL', 'PRODUCAO', 'FINALIZADO', 'ENTREGUE'
+        ]).aggregate(total=models.Sum('valor_total'))['total'] or Decimal('0.00')
+
+    @property
+    def total_ordens(self):
+        return self.ordens.exclude(status='CANCELADO').count()
+
+    @property
+    def ultima_ordem(self):
+        return self.ordens.order_by('-data_abertura').first()
+
+    def save(self, *args, **kwargs):
+        self.placa = (self.placa or '').strip().upper()
+        self.chassi = (self.chassi or '').strip().upper()
+        super().save(*args, **kwargs)
+
+
 class ServicoPeca(models.Model):
-    """Serviços ou peças oferecidos pela tornearia."""
+    """Serviços ou peças oferecidos."""
+    CATEGORIA_CHOICES = [
+        ('REVISAO', 'Revisão'),
+        ('SUSPENSAO', 'Suspensão'),
+        ('FREIO', 'Freio'),
+        ('MOTOR', 'Motor'),
+        ('ELETRICA', 'Elétrica'),
+        ('ALINHAMENTO', 'Alinhamento/Balanceamento'),
+        ('FUNILARIA', 'Funilaria/Pintura'),
+        ('DIAGNOSTICO', 'Diagnóstico'),
+        ('OUTROS', 'Outros'),
+    ]
+
     codigo = models.CharField(max_length=30, unique=True, blank=True, verbose_name='Código')
-    nome = models.CharField(max_length=150, verbose_name='Serviço/Peça')
+    nome = models.CharField(max_length=150, verbose_name='Serviço')
+    categoria = models.CharField(max_length=20, choices=CATEGORIA_CHOICES, default='OUTROS', verbose_name='Categoria')
     descricao = models.TextField(blank=True, verbose_name='Descrição')
     valor_base = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name='Valor Base')
     tempo_estimado_horas = models.DecimalField(
@@ -310,8 +467,8 @@ class ServicoPeca(models.Model):
     ativo = models.BooleanField(default=True, verbose_name='Ativo')
 
     class Meta:
-        verbose_name = 'Serviço/Peça'
-        verbose_name_plural = 'Serviços/Peças'
+        verbose_name = 'Serviço'
+        verbose_name_plural = 'Serviços'
         ordering = ['nome']
 
     def __str__(self):
@@ -332,7 +489,7 @@ class ServicoPeca(models.Model):
 
 
 class Material(models.Model):
-    """Materiais usados nos orçamentos e ordens da tornearia."""
+    """Materiais e peças usados nos orçamentos e ordens de serviço."""
     UNIDADE_CHOICES = [
         ('UN', 'Unidade'),
         ('PC', 'Peça'),
@@ -353,7 +510,7 @@ class Material(models.Model):
     ]
 
     codigo = models.CharField(max_length=30, unique=True, blank=True, verbose_name='Código')
-    nome = models.CharField(max_length=150, verbose_name='Material')
+    nome = models.CharField(max_length=150, verbose_name='Material/Peça')
     descricao = models.TextField(blank=True, verbose_name='Descrição')
     unidade = models.CharField(max_length=20, choices=UNIDADE_CHOICES, default='UN', verbose_name='Unidade')
     estoque_atual = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name='Estoque Atual')
@@ -362,8 +519,8 @@ class Material(models.Model):
     ativo = models.BooleanField(default=True, verbose_name='Ativo')
 
     class Meta:
-        verbose_name = 'Material'
-        verbose_name_plural = 'Materiais'
+        verbose_name = 'Material/Peça'
+        verbose_name_plural = 'Materiais/Peças'
         ordering = ['nome']
 
     def __str__(self):
@@ -388,7 +545,7 @@ class Material(models.Model):
 
 
 class MovimentacaoMaterial(models.Model):
-    """Histórico de entradas, baixas e ajustes de materiais da tornearia."""
+    """Histórico de entradas, baixas e ajustes de materiais/peças."""
     TIPO_CHOICES = [
         ('ENTRADA', 'Entrada'),
         ('BAIXA_OS', 'Baixa por OS'),
@@ -397,7 +554,7 @@ class MovimentacaoMaterial(models.Model):
 
     material = models.ForeignKey(
         Material, on_delete=models.PROTECT,
-        related_name='movimentacoes', verbose_name='Material'
+        related_name='movimentacoes', verbose_name='Material/Peça'
     )
     ordem = models.ForeignKey(
         'OrdemServico', on_delete=models.SET_NULL,
@@ -417,8 +574,8 @@ class MovimentacaoMaterial(models.Model):
     data = models.DateTimeField(auto_now_add=True, verbose_name='Data')
 
     class Meta:
-        verbose_name = 'Movimentação de Material'
-        verbose_name_plural = 'Movimentações de Materiais'
+        verbose_name = 'Movimentação de Material/Peça'
+        verbose_name_plural = 'Movimentações de Materiais/Peças'
         ordering = ['-data']
 
     def __str__(self):
@@ -432,10 +589,10 @@ class MovimentacaoMaterial(models.Model):
 
 class OrdemServico(models.Model):
     STATUS_CHOICES = [
-        ('ORCAMENTO', 'Orçamento'),
+        ('ORCAMENTO', 'Aguardando Aprovação'),
         ('APROVADO', 'Aprovado'),
-        ('PRODUCAO', 'Em produção'),
-        ('AGUARDANDO_MATERIAL', 'Aguardando material'),
+        ('PRODUCAO', 'Em execução'),
+        ('AGUARDANDO_MATERIAL', 'Aguardando peça'),
         ('FINALIZADO', 'Finalizado'),
         ('ENTREGUE', 'Entregue'),
         ('CANCELADO', 'Cancelado'),
@@ -459,9 +616,13 @@ class OrdemServico(models.Model):
         Cliente, on_delete=models.PROTECT,
         related_name='ordens', verbose_name='Cliente'
     )
+    veiculo = models.ForeignKey(
+        Veiculo, on_delete=models.PROTECT,
+        related_name='ordens', null=True, blank=True, verbose_name='Veículo'
+    )
     servico = models.ForeignKey(
         ServicoPeca, on_delete=models.PROTECT,
-        related_name='ordens', verbose_name='Serviço/Peça'
+        related_name='ordens', verbose_name='Serviço'
     )
     titulo = models.CharField(max_length=180, verbose_name='Título')
     status = models.CharField(max_length=25, choices=STATUS_CHOICES, default='ORCAMENTO', verbose_name='Status')
@@ -473,19 +634,29 @@ class OrdemServico(models.Model):
     orcamento_pdf = models.FileField(upload_to='ordens/orcamentos/', blank=True, null=True, verbose_name='Orçamento PDF')
     foto_peca = models.FileField(upload_to='ordens/fotos/', blank=True, null=True, verbose_name='Foto da Peça')
     observacoes_tecnicas = models.TextField(blank=True, verbose_name='Observações Técnicas')
-    observacao_interna = models.TextField(blank=True, verbose_name='Observação Interna da Produção')
+    diagnostico = models.TextField(blank=True, verbose_name='Diagnóstico')
+    km_entrada = models.PositiveIntegerField(null=True, blank=True, verbose_name='Km de Entrada')
+    checklist_oleo = models.BooleanField(default=False, verbose_name='Óleo Conferido')
+    checklist_pneus = models.BooleanField(default=False, verbose_name='Pneus Conferidos')
+    checklist_freios = models.BooleanField(default=False, verbose_name='Freios Conferidos')
+    checklist_suspensao = models.BooleanField(default=False, verbose_name='Suspensão Conferida')
+    checklist_bateria = models.BooleanField(default=False, verbose_name='Bateria Conferida')
+    checklist_luzes = models.BooleanField(default=False, verbose_name='Luzes Conferidas')
+    checklist_arrefecimento = models.BooleanField(default=False, verbose_name='Arrefecimento Conferido')
+    checklist_entrada_saida = models.BooleanField(default=False, verbose_name='Entrada/Saída Conferida')
+    observacao_interna = models.TextField(blank=True, verbose_name='Observação Interna da Execução')
     checklist_material_separado = models.BooleanField(default=False, verbose_name='Material Separado')
     checklist_peca_medida = models.BooleanField(default=False, verbose_name='Peça Medida')
     checklist_servico_iniciado = models.BooleanField(default=False, verbose_name='Serviço Iniciado')
     checklist_conferencia_final = models.BooleanField(default=False, verbose_name='Conferência Final')
     checklist_pronto_entrega = models.BooleanField(default=False, verbose_name='Pronto para Entrega')
-    producao_inicio = models.DateTimeField(null=True, blank=True, verbose_name='Início da Produção')
-    producao_fim = models.DateTimeField(null=True, blank=True, verbose_name='Fim da Produção')
-    materiais_baixados = models.BooleanField(default=False, verbose_name='Materiais Baixados')
+    producao_inicio = models.DateTimeField(null=True, blank=True, verbose_name='Início da Execução')
+    producao_fim = models.DateTimeField(null=True, blank=True, verbose_name='Fim da Execução')
+    materiais_baixados = models.BooleanField(default=False, verbose_name='Materiais/Peças Baixados')
     data_entrega = models.DateTimeField(null=True, blank=True, verbose_name='Data de Entrega')
     recebido_por = models.CharField(max_length=150, blank=True, verbose_name='Recebido Por')
     documento_recebedor = models.CharField(max_length=30, blank=True, verbose_name='Documento do Recebedor')
-    custo_material = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name='Custo de Material')
+    custo_material = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name='Custo de Material/Peça')
     custo_mao_obra = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name='Custo de Mão de Obra')
     custo_terceiros = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name='Custo de Terceiros')
     margem_percentual = models.DecimalField(max_digits=6, decimal_places=2, default=30, verbose_name='Margem (%)')
@@ -520,6 +691,11 @@ class OrdemServico(models.Model):
 
     @property
     def saldo_pendente(self):
+        total_pendente = self.pagamentos.filter(status='PENDENTE').aggregate(
+            total=models.Sum('valor')
+        )['total']
+        if total_pendente is not None:
+            return total_pendente
         return max(self.valor_total - self.saldo_pago, Decimal('0.00'))
 
     @property
@@ -620,7 +796,7 @@ class OrdemServicoItem(models.Model):
     )
     servico = models.ForeignKey(
         ServicoPeca, on_delete=models.PROTECT,
-        related_name='itens_ordem', verbose_name='Serviço/Peça'
+        related_name='itens_ordem', verbose_name='Serviço'
     )
     descricao = models.CharField(max_length=180, blank=True, verbose_name='Descrição')
     quantidade = models.DecimalField(max_digits=10, decimal_places=2, default=1, verbose_name='Quantidade')

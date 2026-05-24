@@ -1,6 +1,6 @@
-# 🍺 Sistema de Gestão - Distribuidora de Bebidas
+# SisBastos OS
 
-Sistema completo desenvolvido em **Python + Django** para gerenciamento de distribuidoras de bebidas.
+Sistema web desenvolvido em **Python + Django** para gerenciamento de ordens de serviço, clientes, serviços, materiais, estoque, faturamento, pagamentos e relatórios.
 
 ---
 
@@ -8,15 +8,14 @@ Sistema completo desenvolvido em **Python + Django** para gerenciamento de distr
 
 | Módulo | Recursos |
 |--------|----------|
-| **Compradores** | Cadastro, edição, histórico de compras, total gasto |
-| **Produtos** | Catálogo com categorias, preços de custo/venda, margem de lucro |
-| **Estoque** | Entrada de produtos, controle de estoque mínimo, alertas |
-| **PDV - Nova Venda** | Busca de produto em tempo real, carrinho interativo |
-| **Formas de Pagamento** | Dinheiro, PIX, Débito, Crédito, Fiado, Transferência |
-| **Cupom de Venda** | Exibição na tela + geração em PDF (80mm, formato térmico) |
-| **Cancelamento** | Cancela venda e reverte estoque automaticamente |
-| **Relatórios** | Bebidas mais vendidas 🏆 | Compradores que mais compram 🌟 | Vendas por pagamento |
-| **Dashboard** | KPIs do dia/mês, alertas de estoque, últimas vendas |
+| **Clientes** | Cadastro, edição, validação de CPF/CNPJ e histórico |
+| **Ordens de Serviço** | Criação, orçamento, status, prioridades e prazos |
+| **Serviços/Peças** | Catálogo de serviços e itens cobrados |
+| **Materiais** | Estoque, movimentações, valores e alertas de mínimo |
+| **Faturamento** | Ordem de faturamento e controle de NF |
+| **Pagamentos** | PIX, cartão, dinheiro, boleto e parcelas |
+| **Relatórios** | Financeiro, estoque, produtividade e indicadores |
+| **Dashboard** | KPIs, contas a receber, atrasos e produtividade |
 
 ---
 
@@ -30,7 +29,7 @@ Sistema completo desenvolvido em **Python + Django** para gerenciamento de distr
 
 ```bash
 # 1. Entre na pasta do projeto
-cd distribuidora_bebidas
+cd sisbastos_os
 
 # 2. (Recomendado) Crie e ative um ambiente virtual
 python -m venv venv

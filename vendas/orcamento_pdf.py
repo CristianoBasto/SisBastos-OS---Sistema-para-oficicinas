@@ -9,6 +9,10 @@ PAGE_WIDTH = 595
 PAGE_HEIGHT = 842
 MARGIN = 48
 
+# Cache do logo PNG processado — decodificado uma única vez por processo
+_LOGO_CACHE = None
+_LOGO_PATH_CACHE = None
+
 
 def _money(value):
     value = value or Decimal("0")
@@ -116,7 +120,7 @@ def _logo_header():
         _rect(0, PAGE_HEIGHT - 108, PAGE_WIDTH, 108, (0.98, 0.985, 0.99)),
         b"q 172 0 0 78 48 754 cm /ImLogo Do Q\n",
         _line("ORCAMENTO", MARGIN + 238, PAGE_HEIGHT - 42, 18, True, (0.10, 0.13, 0.16)),
-        _line("Tecnico de servicos de tornearia", MARGIN + 238, PAGE_HEIGHT - 60, 9, False, (0.34, 0.38, 0.42)),
+        _line("Tecnico de ordens de servico", MARGIN + 238, PAGE_HEIGHT - 60, 9, False, (0.34, 0.38, 0.42)),
         _line("Documento para aprovacao do cliente", MARGIN + 238, PAGE_HEIGHT - 75, 8, False, (0.46, 0.50, 0.54)),
         _rect(MARGIN + 238, PAGE_HEIGHT - 86, 166, 3, (0.88, 0.12, 0.16)),
         _line("Av. Cleriston Andrade, 1234 - Centro", MARGIN + 238, PAGE_HEIGHT - 98, 7, False, (0.32, 0.36, 0.40)),
@@ -150,162 +154,132 @@ def gerar_orcamento_pdf(ordem):
     commands, y = _new_page()
     data_geracao = timezone.localdate().strftime("%d/%m/%Y")
 
-    commands.extend(_logo_header())
-    y = PAGE_HEIGHT - 125
-
-    commands.append(_rect(MARGIN, y - 28, PAGE_WIDTH - (MARGIN * 2), 36, (0.08, 0.10, 0.12)))
-    commands.append(_line("ORCAMENTO DE SERVICO", MARGIN + 14, y - 12, 14, True, (1, 1, 1)))
-    commands.append(_line(f"OS #{ordem.numero}", PAGE_WIDTH - 150, y - 12, 12, True, (1, 1, 1)))
-    commands.append(_line(f"Gerado em {data_geracao}", PAGE_WIDTH - 150, y - 24, 7, False, (0.86, 0.88, 0.90)))
-    y -= 46
-
     box_w = PAGE_WIDTH - (MARGIN * 2)
-    box_h = 78
-    box_y = y - box_h
-    commands.append(_stroke_rect(MARGIN, box_y, box_w, box_h, (0.10, 0.10, 0.10), 0.8))
-    left_x = MARGIN + 6
-    right_x = MARGIN + 345
-    cidade = ordem.cliente.cidade or "-"
-    endereco = ordem.cliente.endereco or "-"
     cliente_nome = f"{ordem.cliente.codigo} - {ordem.cliente.nome}" if ordem.cliente.codigo else ordem.cliente.nome
-    commands.extend(_inline_field("Cliente:", cliente_nome, left_x, y - 12, 64, width=48, size=8, max_lines=1))
-    commands.extend(_inline_field("Endereco:", endereco, left_x, y - 25, 64, width=48, size=8, max_lines=1))
-    commands.extend(_inline_field("Cidade:", cidade, left_x, y - 38, 64, width=48, size=8, max_lines=1))
-    commands.extend(_inline_field("Email:", ordem.cliente.email or "-", left_x, y - 51, 64, width=48, size=8, max_lines=1))
-    commands.extend(_inline_field("Responsavel Entr.:", ordem.cliente.responsavel or "-", left_x, y - 64, 86, width=40, size=8, max_lines=1))
-    commands.extend(_inline_field("Fone:", ordem.cliente.telefone or "-", right_x, y - 12, 46, width=25, size=8, max_lines=1))
-    commands.extend(_inline_field("Fax:", "-", right_x, y - 25, 46, width=25, size=8, max_lines=1))
-    commands.extend(_inline_field("Celular:", "-", right_x, y - 38, 46, width=25, size=8, max_lines=1))
-    commands.extend(_inline_field("RG/Insc.Est.:", "-", right_x, y - 51, 64, width=22, size=8, max_lines=1))
-    commands.extend(_inline_field("CPF/CNPJ:", ordem.cliente.documento or "-", right_x, y - 64, 64, width=22, size=8, max_lines=1))
-    y = box_y - 18
+    veiculo = ordem.veiculo
+
+    commands.append(_stroke_rect(MARGIN, PAGE_HEIGHT - 118, 205, 78, (0.08, 0.10, 0.12), 0.9))
+    commands.append(b"q 100 0 0 44 56 741 cm /ImLogo Do Q\n")
+    commands.append(_line("SisBastos OS", MARGIN + 12, PAGE_HEIGHT - 102, 8, True, (0.10, 0.13, 0.16)))
+    commands.append(_line("Sistema de Ordens de Servico", MARGIN + 12, PAGE_HEIGHT - 113, 7, False, (0.34, 0.38, 0.42)))
+
+    commands.append(_stroke_rect(MARGIN + 212, PAGE_HEIGHT - 118, box_w - 212, 78, (0.08, 0.10, 0.12), 0.9))
+    commands.append(_line("ORCAMENTO / ORDEM DE SERVICO", MARGIN + 224, PAGE_HEIGHT - 52, 12, True, (0.08, 0.10, 0.12)))
+    commands.append(_line(f"No {ordem.numero}", MARGIN + 224, PAGE_HEIGHT - 67, 9, True, (0.28, 0.32, 0.36)))
+    commands.append(_line("Empresa: SisBastos OS", MARGIN + 224, PAGE_HEIGHT - 80, 8))
+    commands.append(_line("Endereco: Av. Cleriston Andrade, 1234 - Centro - Barreiras/BA", MARGIN + 224, PAGE_HEIGHT - 92, 7))
+    commands.append(_line("CNPJ: 00.000.000/0000-00   Fone: (77) 3612-7408", MARGIN + 224, PAGE_HEIGHT - 104, 7))
+    commands.append(_line(f"Data: {data_geracao}", MARGIN + 224, PAGE_HEIGHT - 115, 7))
+
+    y = PAGE_HEIGHT - 132
+    commands.append(_stroke_rect(MARGIN, y - 78, box_w, 78, (0.08, 0.10, 0.12), 0.8))
+    left_x = MARGIN + 8
+    right_x = MARGIN + 322
+    commands.extend(_inline_field("Cliente:", cliente_nome, left_x, y - 14, 58, width=54, size=7, max_lines=1))
+    commands.extend(_inline_field("End.:", ordem.cliente.endereco or "-", left_x, y - 27, 58, width=54, size=7, max_lines=1))
+    commands.extend(_inline_field("Cidade:", ordem.cliente.cidade or "-", left_x, y - 40, 58, width=42, size=7, max_lines=1))
+    commands.extend(_inline_field("Email:", ordem.cliente.email or "-", left_x, y - 53, 58, width=52, size=7, max_lines=1))
+    commands.extend(_inline_field("Resp.:", ordem.cliente.responsavel or "-", left_x, y - 66, 58, width=52, size=7, max_lines=1))
+    commands.extend(_inline_field("Fone:", ordem.cliente.telefone or "-", right_x, y - 14, 54, width=28, size=7, max_lines=1))
+    commands.extend(_inline_field("CPF/CNPJ:", ordem.cliente.documento or "-", right_x, y - 27, 54, width=28, size=7, max_lines=1))
+    commands.extend(_inline_field("Entrada:", ordem.data_abertura.strftime("%d/%m/%Y"), right_x, y - 40, 54, width=28, size=7, max_lines=1))
+    commands.extend(_inline_field("Previsao:", ordem.prazo_entrega.strftime("%d/%m/%Y") if ordem.prazo_entrega else "-", right_x, y - 53, 54, width=28, size=7, max_lines=1))
+    y -= 88
+
+    commands.append(_rect(MARGIN, y - 16, box_w, 18, (0.93, 0.95, 0.97)))
+    commands.append(_stroke_rect(MARGIN, y - 16, box_w, 18, (0.08, 0.10, 0.12), 0.7))
+    commands.append(_line("* * *  DADOS DO VEICULO  * * *", MARGIN + 164, y - 10, 9, True, (0.08, 0.10, 0.12)))
+    y -= 24
+    commands.append(_stroke_rect(MARGIN, y - 50, box_w, 50, (0.08, 0.10, 0.12), 0.8))
+    if veiculo:
+        modelo = f"{veiculo.marca or '-'} {veiculo.modelo}".strip()
+        commands.extend(_inline_field("Veiculo:", modelo, left_x, y - 12, 58, width=54, size=7, max_lines=1))
+        commands.extend(_inline_field("Placa:", veiculo.placa, right_x, y - 12, 54, width=26, size=7, max_lines=1))
+        commands.extend(_inline_field("Km:", ordem.km_entrada or veiculo.quilometragem or "-", left_x, y - 25, 58, width=24, size=7, max_lines=1))
+        commands.extend(_inline_field("Cor:", veiculo.cor or "-", MARGIN + 170, y - 25, 40, width=22, size=7, max_lines=1))
+        commands.extend(_inline_field("Ano:", veiculo.ano or "-", right_x, y - 25, 54, width=20, size=7, max_lines=1))
+        commands.extend(_inline_field("Chassi:", veiculo.chassi or "-", left_x, y - 38, 58, width=72, size=7, max_lines=1))
+    else:
+        commands.append(_line("Veiculo nao informado", left_x, y - 22, 8))
+    y -= 60
+
+    commands.append(_stroke_rect(MARGIN, y - 46, box_w, 46, (0.08, 0.10, 0.12), 0.8))
+    commands.extend(_inline_field("Problema:", ordem.titulo, left_x, y - 13, 64, width=86, size=7, max_lines=1))
+    commands.extend(_inline_field("Diagnostico:", ordem.diagnostico or "-", left_x, y - 26, 64, width=86, size=7, max_lines=1))
+    commands.extend(_inline_field("Obs.:", "Orcamento sujeito a aprovacao do cliente.", left_x, y - 39, 64, width=86, size=7, max_lines=1))
+    y -= 58
 
     itens = list(ordem.itens_servico.select_related("servico").all())
     materiais = list(ordem.itens_material.select_related("material").all())
-    services_box_h = 54 + (min(len(itens), 5) * 18)
-    services_box_y = y - services_box_h
-    commands.extend(_section_header("SERVICOS", MARGIN, y, PAGE_WIDTH - (MARGIN * 2)))
-    commands.append(_stroke_rect(MARGIN, services_box_y, PAGE_WIDTH - (MARGIN * 2), services_box_h))
-    row_y = y - 38
-    commands.append(_line("Servico", MARGIN + 14, row_y, 9, True, (0.36, 0.40, 0.44)))
-    commands.append(_line("Qtd", PAGE_WIDTH - 220, row_y, 9, True, (0.36, 0.40, 0.44)))
-    commands.append(_line("Valor unit.", PAGE_WIDTH - 170, row_y, 9, True, (0.36, 0.40, 0.44)))
-    commands.append(_line("Subtotal", PAGE_WIDTH - 100, row_y, 9, True, (0.36, 0.40, 0.44)))
-    row_y -= 10
-    commands.append(_hline(MARGIN + 12, PAGE_WIDTH - MARGIN - 12, row_y))
-    row_y -= 17
-    if itens:
-        for item in itens[:5]:
-            descricao = item.descricao or item.servico.nome
-            commands.append(_line(descricao[:46], MARGIN + 14, row_y, 9))
-            commands.append(_line(f"{item.quantidade:.2f}", PAGE_WIDTH - 220, row_y, 9))
-            commands.append(_line(_money(item.valor_unitario), PAGE_WIDTH - 170, row_y, 9))
-            commands.append(_line(_money(item.subtotal), PAGE_WIDTH - 100, row_y, 9, True))
-            row_y -= 18
-    else:
-        commands.append(_line(ordem.servico.nome[:46], MARGIN + 14, row_y, 9))
-        commands.append(_line("1,00", PAGE_WIDTH - 220, row_y, 9))
-        commands.append(_line(_money(ordem.servico.valor_base), PAGE_WIDTH - 170, row_y, 9))
-        commands.append(_line(_money(ordem.servico.valor_base), PAGE_WIDTH - 100, row_y, 9, True))
-    y = services_box_y - 24
 
-    materials_box_h = 54 + (min(len(materiais), 5) * 18)
-    materials_box_y = y - materials_box_h
-    commands.extend(_section_header("MATERIAIS", MARGIN, y, PAGE_WIDTH - (MARGIN * 2)))
-    commands.append(_stroke_rect(MARGIN, materials_box_y, PAGE_WIDTH - (MARGIN * 2), materials_box_h))
-    row_y = y - 38
-    commands.append(_line("Material", MARGIN + 14, row_y, 9, True, (0.36, 0.40, 0.44)))
-    commands.append(_line("Qtd", PAGE_WIDTH - 220, row_y, 9, True, (0.36, 0.40, 0.44)))
-    commands.append(_line("Valor unit.", PAGE_WIDTH - 170, row_y, 9, True, (0.36, 0.40, 0.44)))
-    commands.append(_line("Subtotal", PAGE_WIDTH - 100, row_y, 9, True, (0.36, 0.40, 0.44)))
-    row_y -= 10
-    commands.append(_hline(MARGIN + 12, PAGE_WIDTH - MARGIN - 12, row_y))
-    row_y -= 17
-    if materiais:
-        for item in materiais[:5]:
-            descricao = item.descricao or item.material.nome
-            commands.append(_line(descricao[:46], MARGIN + 14, row_y, 9))
-            commands.append(_line(f"{item.quantidade:.2f} {item.material.get_unidade_display()}"[:16], PAGE_WIDTH - 220, row_y, 9))
-            commands.append(_line(_money(item.valor_unitario), PAGE_WIDTH - 170, row_y, 9))
-            commands.append(_line(_money(item.subtotal), PAGE_WIDTH - 100, row_y, 9, True))
-            row_y -= 18
-    else:
-        commands.append(_line("Sem materiais informados", MARGIN + 14, row_y, 9, False, (0.42, 0.46, 0.50)))
-    y = materials_box_y - 24
+    def tabela(cabecalho, linhas, y_atual, total_label, total_valor):
+        row_h = 13
+        max_rows = 11 if cabecalho == "CODIGO  DESCRICAO DO PRODUTO" else 8
+        linhas_exibidas = linhas[:max_rows]
+        h = 28 + (len(linhas_exibidas) * row_h) + 18
+        commands.append(_stroke_rect(MARGIN, y_atual - h, box_w, h, (0.08, 0.10, 0.12), 0.8))
+        commands.append(_rect(MARGIN, y_atual - 16, box_w, 17, (0.93, 0.95, 0.97)))
+        commands.append(_line(cabecalho, MARGIN + 8, y_atual - 10, 7, True, (0.08, 0.10, 0.12)))
+        commands.append(_line("QTD", PAGE_WIDTH - 210, y_atual - 10, 7, True, (0.08, 0.10, 0.12)))
+        commands.append(_line("VL UNIT", PAGE_WIDTH - 160, y_atual - 10, 7, True, (0.08, 0.10, 0.12)))
+        commands.append(_line("VL TOTAL", PAGE_WIDTH - 96, y_atual - 10, 7, True, (0.08, 0.10, 0.12)))
+        linha_y = y_atual - 28
+        if linhas_exibidas:
+            for codigo, descricao, qtd, valor_unit, subtotal in linhas_exibidas:
+                commands.append(_line(str(codigo)[:8], MARGIN + 8, linha_y, 7))
+                commands.append(_line(str(descricao)[:52], MARGIN + 58, linha_y, 7))
+                commands.append(_line(qtd, PAGE_WIDTH - 210, linha_y, 7))
+                commands.append(_line(_money(valor_unit).replace("R$ ", ""), PAGE_WIDTH - 160, linha_y, 7))
+                commands.append(_line(_money(subtotal).replace("R$ ", ""), PAGE_WIDTH - 96, linha_y, 7, True))
+                linha_y -= row_h
+        else:
+            commands.append(_line("Nenhum item informado", MARGIN + 8, linha_y, 7, False, (0.42, 0.46, 0.50)))
+            linha_y -= row_h
+        if len(linhas) > len(linhas_exibidas):
+            commands.append(_line(f"+ {len(linhas) - len(linhas_exibidas)} item(ns) no sistema", MARGIN + 58, linha_y, 7, False, (0.42, 0.46, 0.50)))
+        commands.append(_hline(MARGIN + 8, PAGE_WIDTH - MARGIN - 8, y_atual - h + 18, (0.08, 0.10, 0.12), 0.5))
+        commands.append(_line(total_label, PAGE_WIDTH - 210, y_atual - h + 6, 8, True))
+        commands.append(_line(_money(total_valor).replace("R$ ", ""), PAGE_WIDTH - 96, y_atual - h + 6, 8, True))
+        return y_atual - h - 10
+
+    linhas_servicos = [
+        (item.servico.codigo, item.descricao or item.servico.nome, f"{item.quantidade:.2f}", item.valor_unitario, item.subtotal)
+        for item in itens
+    ]
+    if not linhas_servicos:
+        linhas_servicos = [(ordem.servico.codigo, ordem.servico.nome, "1,00", ordem.servico.valor_base, ordem.servico.valor_base)]
+    linhas_materiais = [
+        (item.material.codigo, item.descricao or item.material.nome, f"{item.quantidade:.2f}", item.valor_unitario, item.subtotal)
+        for item in materiais
+    ]
 
     valor_servicos = ordem.valor_servicos_total + ordem.custo_terceiros
     valor_materiais = ordem.valor_materiais_total
+    y = tabela("CODIGO  DESCRICAO DO SERVICO", linhas_servicos, y, "TOTAL SERVICOS..:", valor_servicos)
+    y = tabela("CODIGO  DESCRICAO DO PRODUTO", linhas_materiais, y, "TOTAL PRODUTOS..:", valor_materiais)
 
-    rows = [
-        ("Servicos", valor_servicos),
-        ("Materiais", valor_materiais),
-        ("Desconto", ordem.desconto),
-    ]
-
-    fin_box_h = 214 if ordem.forma_pagamento_orcamento in ["CARTAO", "BOLETO"] else 190
-    fin_box_y = y - fin_box_h
-    commands.extend(_section_header("RESUMO DO ORCAMENTO", MARGIN, y, PAGE_WIDTH - (MARGIN * 2)))
-    commands.append(_stroke_rect(MARGIN, fin_box_y, PAGE_WIDTH - (MARGIN * 2), fin_box_h))
-    row_y = y - 38
-    commands.append(_line("Descricao", MARGIN + 14, row_y, 9, True, (0.36, 0.40, 0.44)))
-    commands.append(_line("Valor", PAGE_WIDTH - 150, row_y, 9, True, (0.36, 0.40, 0.44)))
-    row_y -= 10
-    commands.append(_hline(MARGIN + 12, PAGE_WIDTH - MARGIN - 12, row_y))
-    row_y -= 17
-    for label, value in rows:
-        prefix = "- " if "Desconto" in label else ""
-        commands.append(_line(label, MARGIN + 14, row_y, 10))
-        commands.append(_line(f"{prefix}{_money(value)}", PAGE_WIDTH - 170, row_y, 10, True))
-        row_y -= 18
-
-    row_y -= 2
-    commands.append(_rect(MARGIN + 12, row_y - 18, PAGE_WIDTH - (MARGIN * 2) - 24, 30, (0.08, 0.10, 0.12)))
-    commands.append(_line("TOTAL", MARGIN + 24, row_y - 7, 13, True, (1, 1, 1)))
-    commands.append(_line(_money(ordem.valor_total), PAGE_WIDTH - 176, row_y - 7, 14, True, (1, 1, 1)))
-    row_y -= 40
-
-    commands.append(_line("Forma de pagamento", MARGIN + 14, row_y, 10, True, (0.36, 0.40, 0.44)))
-    forma_pagamento = ordem.get_forma_pagamento_orcamento_display()
-    wrapped, unused_y = _wrapped(forma_pagamento, MARGIN + 170, row_y, width=50, size=10, line_height=12)
-    commands.extend(wrapped[:2])
+    totals_h = 88
+    commands.append(_stroke_rect(MARGIN, y - totals_h, box_w, totals_h, (0.08, 0.10, 0.12), 0.8))
+    commands.append(_line("DESCONTO SERVICOS:", MARGIN + 8, y - 14, 8))
+    commands.append(_line("DESCONTO PRODUTOS:", MARGIN + 8, y - 28, 8))
+    commands.append(_line("DESCONTO GERAL:", MARGIN + 8, y - 42, 8))
+    commands.append(_line(_money(ordem.desconto).replace("R$ ", ""), MARGIN + 124, y - 42, 8, True))
+    commands.append(_line("FORMA PAGAMENTO:", MARGIN + 250, y - 14, 8, True))
+    commands.append(_line(ordem.get_forma_pagamento_orcamento_display()[:28], MARGIN + 360, y - 14, 8))
     if ordem.forma_pagamento_orcamento in ["CARTAO", "BOLETO"]:
-        row_y -= 22
-        commands.append(_line("Parcelamento", MARGIN + 14, row_y, 10, True, (0.36, 0.40, 0.44)))
-        commands.append(
-            _line(
-                f"{ordem.parcelas_orcamento}x de {_money(ordem.valor_parcela_orcamento)}",
-                MARGIN + 170,
-                row_y,
-                10,
-            )
-        )
-    y = fin_box_y - 18
+        commands.append(_line("PARCELAS:", MARGIN + 250, y - 28, 8, True))
+        commands.append(_line(f"{ordem.parcelas_orcamento}x de {_money(ordem.valor_parcela_orcamento)}", MARGIN + 360, y - 28, 8))
+    commands.append(_rect(MARGIN + 246, y - 72, box_w - 254, 24, (0.08, 0.10, 0.12)))
+    commands.append(_line("TOTAL A PAGAR....:", MARGIN + 258, y - 57, 10, True, (1, 1, 1)))
+    commands.append(_line(_money(ordem.valor_total), PAGE_WIDTH - 150, y - 57, 11, True, (1, 1, 1)))
+    y -= totals_h + 12
 
-    if y - 84 < 58:
-        pages.append(b"".join(commands))
-        commands, y = _new_page()
-
-    cond_box_h = 84
-    cond_box_y = y - cond_box_h
-    commands.extend(_section_header("CONDICOES E APROVACAO", MARGIN, y, PAGE_WIDTH - (MARGIN * 2)))
-    commands.append(_stroke_rect(MARGIN, cond_box_y, PAGE_WIDTH - (MARGIN * 2), cond_box_h))
-    wrapped, unused_y = _wrapped(
-        "Orcamento sujeito a confirmacao apos analise final da peca, disponibilidade de material e aprovacao do cliente.",
-        MARGIN + 14,
-        y - 36,
-        width=82,
-        size=9,
-        line_height=12,
-    )
-    commands.extend(wrapped)
-    sign_y = cond_box_y + 28
-    commands.append(_hline(MARGIN + 38, MARGIN + 210, sign_y))
-    commands.append(_hline(PAGE_WIDTH - MARGIN - 210, PAGE_WIDTH - MARGIN - 38, sign_y))
-    commands.append(_line("Responsavel G2", MARGIN + 76, sign_y - 14, 8, False, (0.42, 0.46, 0.50)))
-    commands.append(_line("Aprovacao do cliente", PAGE_WIDTH - MARGIN - 178, sign_y - 14, 8, False, (0.42, 0.46, 0.50)))
-
-    commands.append(_line("G2 Torneadora", MARGIN, 18, 8, True, (0.32, 0.36, 0.40)))
-    commands.append(_line(f"Orcamento OS #{ordem.numero} - {data_geracao}", PAGE_WIDTH - 190, 18, 8, False, (0.32, 0.36, 0.40)))
+    commands.append(_line("O TOTAL PODERA SOFRER ALTERACAO CASO HAJA INCLUSAO/EXCLUSAO DE ITENS MEDIANTE AUTORIZACAO.", MARGIN, y, 7, True))
+    y -= 24
+    commands.append(_line("BARREIRAS,  ___/___/______", MARGIN, y, 8))
+    commands.append(_hline(PAGE_WIDTH - 250, PAGE_WIDTH - MARGIN, y + 1, (0.08, 0.10, 0.12), 0.7))
+    commands.append(_line("ASSINATURA DO CLIENTE", PAGE_WIDTH - 210, y - 12, 7, False, (0.42, 0.46, 0.50)))
+    commands.append(_line(f"Orcamento gerado em {data_geracao}", MARGIN, 18, 7, False, (0.32, 0.36, 0.40)))
 
     pages.append(b"".join(commands))
     return _build_pdf(pages)
@@ -394,6 +368,21 @@ def _decode_png(path):
     }
 
 
+def _get_logo_cached():
+    """Decodifica o logo PNG uma única vez e mantém em cache de memória.
+    Evita o custo de reprocessar pixel a pixel a cada PDF gerado.
+    """
+    global _LOGO_CACHE, _LOGO_PATH_CACHE
+    logo_path = Path(__file__).resolve().parent.parent / "static" / "vendas" / "logo_sisbastos.png"
+    if not logo_path.exists():
+        return None
+    path_str = str(logo_path)
+    if _LOGO_CACHE is None or _LOGO_PATH_CACHE != path_str:
+        _LOGO_CACHE = _decode_png(logo_path)
+        _LOGO_PATH_CACHE = path_str
+    return _LOGO_CACHE
+
+
 def _build_pdf(page_streams):
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
@@ -403,9 +392,9 @@ def _build_pdf(page_streams):
     ]
 
     xobject_resource = b""
-    logo_path = Path(__file__).resolve().parent.parent / "static" / "vendas" / "logo_tornearia.png"
-    if logo_path.exists():
-        logo = _decode_png(logo_path)
+    logo_path = Path(__file__).resolve().parent.parent / "static" / "vendas" / "logo_sisbastos.png"
+    logo = _get_logo_cached() if logo_path.exists() else None
+    if logo is not None:
         alpha_number = None
         if logo["alpha"]:
             alpha_number = len(objects) + 1

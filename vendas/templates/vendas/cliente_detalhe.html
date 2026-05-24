@@ -7,19 +7,49 @@
     <div class="card">
       <div class="card-body">
         <h5 class="fw-bold">{{ cliente.nome }}</h5>
-        <p class="mb-1"><span class="badge bg-dark">Cliente #{{ cliente.codigo }}</span></p>
+        <p class="mb-1"><span class="badge bg-dark">Cliente {{ cliente.codigo }}</span></p>
         <p class="text-muted mb-1">{{ cliente.documento|default:"Sem documento" }}</p>
         <p class="mb-1"><i class="bi bi-person-badge me-2"></i>{{ cliente.responsavel|default:"Responsável não informado" }}</p>
         <p class="mb-1"><i class="bi bi-telephone me-2"></i>{{ cliente.telefone|default:"-" }}</p>
         <p class="mb-1"><i class="bi bi-envelope me-2"></i>{{ cliente.email|default:"-" }}</p>
         <p class="mb-3"><i class="bi bi-geo-alt me-2"></i>{{ cliente.endereco|default:"-" }} {{ cliente.cidade }}</p>
-        <div class="d-flex justify-content-between"><span>Faturado</span><strong>R$ {{ cliente.total_faturado|floatformat:2 }}</strong></div>
-        <div class="d-flex justify-content-between"><span>Pago</span><strong>R$ {{ cliente.total_pago|floatformat:2 }}</strong></div>
+        <div class="d-flex justify-content-between"><span>Faturado</span><strong>R$ {{cliente.total_faturado|moeda }}</strong></div>
+        <div class="d-flex justify-content-between"><span>Pago</span><strong>R$ {{cliente.total_pago|moeda }}</strong></div>
       </div>
       <div class="card-footer bg-white"><a href="{% url 'cliente_editar' cliente.pk %}" class="btn btn-outline-primary w-100"><i class="bi bi-pencil"></i> Editar</a></div>
     </div>
   </div>
   <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-header bg-white d-flex justify-content-between">
+        <strong>Veículos</strong>
+        {% if not perfil_financeiro or perfil_gerente %}
+        <a class="btn btn-sm btn-primary" href="{% url 'veiculo_novo' %}"><i class="bi bi-plus"></i> Veículo</a>
+        {% endif %}
+      </div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0 align-middle">
+          <thead><tr><th>Placa</th><th>Modelo</th><th>Ano</th><th>Km</th><th></th></tr></thead>
+          <tbody>
+            {% for v in veiculos %}
+            <tr>
+              <td class="fw-semibold">{{ v.placa }}</td>
+              <td>{{ v.marca|default:"-" }} {{ v.modelo }}</td>
+              <td>{{ v.ano|default:"-" }}</td>
+              <td>{{ v.quilometragem|default:"-" }}</td>
+              <td class="text-end">
+                {% if not perfil_financeiro or perfil_gerente %}
+                <a class="btn btn-sm btn-outline-primary" href="{% url 'veiculo_editar' v.pk %}"><i class="bi bi-pencil"></i></a>
+                {% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-3">Nenhum veículo cadastrado</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
     <div class="card">
       <div class="card-header bg-white d-flex justify-content-between">
         <strong>Histórico de ordens</strong>
@@ -29,11 +59,11 @@
       </div>
       <div class="card-body p-0">
         <table class="table table-sm mb-0 align-middle">
-          <thead><tr><th>OS</th><th>Serviço</th><th>Status</th><th>Prazo</th><th class="text-end">Valor</th></tr></thead>
+          <thead><tr><th>OS</th><th>Veículo</th><th>Serviço</th><th>Status</th><th>Prazo</th><th class="text-end">Valor</th></tr></thead>
           <tbody>
             {% for o in ordens %}
-            <tr><td><a href="{% url 'ordem_detalhe' o.pk %}">#{{ o.numero }}</a></td><td>{{ o.servico.nome }}</td><td><span class="badge badge-status-{{ o.status }}">{{ o.get_status_display }}</span></td><td>{{ o.prazo_entrega|date:"d/m/Y"|default:"-" }}</td><td class="text-end">R$ {{ o.valor_total|floatformat:2 }}</td></tr>
-            {% empty %}<tr><td colspan="5" class="text-center text-muted py-3">Sem ordens para este cliente</td></tr>{% endfor %}
+            <tr><td><a href="{% url 'ordem_detalhe' o.pk %}">#{{ o.numero }}</a></td><td>{% if o.veiculo %}{{ o.veiculo.placa }}{% else %}-{% endif %}</td><td>{{ o.servico.nome }}</td><td><span class="badge badge-status-{{ o.status }}">{{ o.get_status_display }}</span></td><td>{{ o.prazo_entrega|date:"d/m/Y"|default:"-" }}</td><td class="text-end">R$ {{o.valor_total|moeda }}</td></tr>
+            {% empty %}<tr><td colspan="6" class="text-center text-muted py-3">Sem ordens para este cliente</td></tr>{% endfor %}
           </tbody>
         </table>
       </div>

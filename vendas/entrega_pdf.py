@@ -18,7 +18,7 @@ def gerar_comprovante_entrega_pdf(ordem):
     commands.append(_rect(0, PAGE_HEIGHT - 92, PAGE_WIDTH, 92, (0.96, 0.97, 0.98)))
     commands.append(_line("COMPROVANTE DE ENTREGA", MARGIN, PAGE_HEIGHT - 38, 18, True, (0.08, 0.10, 0.12)))
     commands.append(_line(f"OS #{ordem.numero}", PAGE_WIDTH - 150, PAGE_HEIGHT - 38, 13, True, (0.08, 0.10, 0.12)))
-    commands.append(_line("G2 Torneadora", MARGIN, PAGE_HEIGHT - 60, 9, False, (0.36, 0.40, 0.44)))
+    commands.append(_line("SisBastos OS", MARGIN, PAGE_HEIGHT - 60, 9, False, (0.36, 0.40, 0.44)))
     y = PAGE_HEIGHT - 122
 
     box_w = PAGE_WIDTH - (MARGIN * 2)

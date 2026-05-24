@@ -17,8 +17,8 @@
           <td>{{ p.categoria.nome }}</td>
           <td class="text-end {% if p.estoque_baixo %}fw-bold text-danger{% endif %}">{{ p.estoque_atual|floatformat:3 }} {{ p.get_unidade_display }}</td>
           <td class="text-end text-muted">{{ p.estoque_minimo|floatformat:0 }}</td>
-          <td class="text-end">R$ {{ p.preco_custo|floatformat:2 }}</td>
-          <td class="text-end">R$ {{ p.preco_venda|floatformat:2 }}</td>
+          <td class="text-end">R$ {{p.preco_custo|moeda }}</td>
+          <td class="text-end">R$ {{p.preco_venda|moeda }}</td>
           <td>{% if p.estoque_baixo %}<span class="badge bg-warning text-dark">Baixo</span>{% else %}<span class="badge bg-success">Normal</span>{% endif %}</td>
         </tr>
         {% empty %}
