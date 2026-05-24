@@ -1,18 +1,11 @@
 from decimal import Decimal
-from pathlib import Path
 from textwrap import wrap
-import zlib
 from django.utils import timezone
 
 
 PAGE_WIDTH = 595
 PAGE_HEIGHT = 842
 MARGIN = 48
-
-# Cache do logo PNG processado — decodificado uma única vez por processo
-_LOGO_CACHE = None
-_LOGO_PATH_CACHE = None
-
 
 def _money(value):
     value = value or Decimal("0")
@@ -118,7 +111,7 @@ def _circle(cx, cy, radius, color):
 def _logo_header():
     commands = [
         _rect(0, PAGE_HEIGHT - 108, PAGE_WIDTH, 108, (0.98, 0.985, 0.99)),
-        b"q 172 0 0 78 48 754 cm /ImLogo Do Q\n",
+        _line("SisBastos", 66, 780, 24, True, (0.10, 0.23, 0.36)),
         _line("ORCAMENTO", MARGIN + 238, PAGE_HEIGHT - 42, 18, True, (0.10, 0.13, 0.16)),
         _line("Tecnico de ordens de servico", MARGIN + 238, PAGE_HEIGHT - 60, 9, False, (0.34, 0.38, 0.42)),
         _line("Documento para aprovacao do cliente", MARGIN + 238, PAGE_HEIGHT - 75, 8, False, (0.46, 0.50, 0.54)),
@@ -159,7 +152,7 @@ def gerar_orcamento_pdf(ordem):
     veiculo = ordem.veiculo
 
     commands.append(_stroke_rect(MARGIN, PAGE_HEIGHT - 118, 205, 78, (0.08, 0.10, 0.12), 0.9))
-    commands.append(b"q 100 0 0 44 56 741 cm /ImLogo Do Q\n")
+    commands.append(_line("SisBastos", MARGIN + 34, PAGE_HEIGHT - 73, 22, True, (0.10, 0.23, 0.36)))
     commands.append(_line("SisBastos OS", MARGIN + 12, PAGE_HEIGHT - 102, 8, True, (0.10, 0.13, 0.16)))
     commands.append(_line("Sistema de Ordens de Servico", MARGIN + 12, PAGE_HEIGHT - 113, 7, False, (0.34, 0.38, 0.42)))
 
@@ -285,104 +278,6 @@ def gerar_orcamento_pdf(ordem):
     return _build_pdf(pages)
 
 
-def _paeth(a, b, c):
-    p = a + b - c
-    pa = abs(p - a)
-    pb = abs(p - b)
-    pc = abs(p - c)
-    if pa <= pb and pa <= pc:
-        return a
-    if pb <= pc:
-        return b
-    return c
-
-
-def _decode_png(path):
-    data = Path(path).read_bytes()
-    if data[:8] != b"\x89PNG\r\n\x1a\n":
-        raise ValueError("Arquivo de logo nao e um PNG valido.")
-
-    pos = 8
-    width = height = bit_depth = color_type = None
-    idat = bytearray()
-    while pos < len(data):
-        length = int.from_bytes(data[pos:pos + 4], "big")
-        chunk_type = data[pos + 4:pos + 8]
-        chunk_data = data[pos + 8:pos + 8 + length]
-        pos += length + 12
-        if chunk_type == b"IHDR":
-            width = int.from_bytes(chunk_data[0:4], "big")
-            height = int.from_bytes(chunk_data[4:8], "big")
-            bit_depth = chunk_data[8]
-            color_type = chunk_data[9]
-        elif chunk_type == b"IDAT":
-            idat.extend(chunk_data)
-        elif chunk_type == b"IEND":
-            break
-
-    if bit_depth != 8 or color_type not in (2, 6):
-        raise ValueError("O logo PNG precisa ser RGB ou RGBA com 8 bits.")
-
-    channels = 4 if color_type == 6 else 3
-    stride = width * channels
-    raw = zlib.decompress(bytes(idat))
-    rows = []
-    cursor = 0
-    previous = bytearray(stride)
-
-    for _ in range(height):
-        filter_type = raw[cursor]
-        cursor += 1
-        scanline = bytearray(raw[cursor:cursor + stride])
-        cursor += stride
-        for i in range(stride):
-            left = scanline[i - channels] if i >= channels else 0
-            up = previous[i]
-            upper_left = previous[i - channels] if i >= channels else 0
-            if filter_type == 1:
-                scanline[i] = (scanline[i] + left) & 0xFF
-            elif filter_type == 2:
-                scanline[i] = (scanline[i] + up) & 0xFF
-            elif filter_type == 3:
-                scanline[i] = (scanline[i] + ((left + up) // 2)) & 0xFF
-            elif filter_type == 4:
-                scanline[i] = (scanline[i] + _paeth(left, up, upper_left)) & 0xFF
-            elif filter_type != 0:
-                raise ValueError("Filtro PNG nao suportado.")
-        rows.append(scanline)
-        previous = scanline
-
-    rgb = bytearray()
-    alpha = bytearray()
-    for row in rows:
-        for i in range(0, len(row), channels):
-            rgb.extend(row[i:i + 3])
-            if channels == 4:
-                alpha.append(row[i + 3])
-
-    return {
-        "width": width,
-        "height": height,
-        "rgb": zlib.compress(bytes(rgb)),
-        "alpha": zlib.compress(bytes(alpha)) if alpha else None,
-    }
-
-
-def _get_logo_cached():
-    """Decodifica o logo PNG uma única vez e mantém em cache de memória.
-    Evita o custo de reprocessar pixel a pixel a cada PDF gerado.
-    """
-    global _LOGO_CACHE, _LOGO_PATH_CACHE
-    logo_path = Path(__file__).resolve().parent.parent / "static" / "vendas" / "logo_sisbastos.png"
-    if not logo_path.exists():
-        return None
-    path_str = str(logo_path)
-    if _LOGO_CACHE is None or _LOGO_PATH_CACHE != path_str:
-        _LOGO_CACHE = _decode_png(logo_path)
-        _LOGO_PATH_CACHE = path_str
-    return _LOGO_CACHE
-
-
 def _build_pdf(page_streams):
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
@@ -390,30 +285,6 @@ def _build_pdf(page_streams):
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
     ]
-
-    xobject_resource = b""
-    logo_path = Path(__file__).resolve().parent.parent / "static" / "vendas" / "logo_sisbastos.png"
-    logo = _get_logo_cached() if logo_path.exists() else None
-    if logo is not None:
-        alpha_number = None
-        if logo["alpha"]:
-            alpha_number = len(objects) + 1
-            objects.append(
-                b"<< /Type /XObject /Subtype /Image /Width %d /Height %d "
-                b"/ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length %d >>\n"
-                b"stream\n%s\nendstream"
-                % (logo["width"], logo["height"], len(logo["alpha"]), logo["alpha"])
-            )
-
-        image_number = len(objects) + 1
-        smask = f" /SMask {alpha_number} 0 R".encode("ascii") if alpha_number else b""
-        objects.append(
-            b"<< /Type /XObject /Subtype /Image /Width %d /Height %d "
-            b"/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode%s /Length %d >>\n"
-            b"stream\n%s\nendstream"
-            % (logo["width"], logo["height"], smask, len(logo["rgb"]), logo["rgb"])
-        )
-        xobject_resource = b"/XObject << /ImLogo %d 0 R >>" % image_number
 
     page_object_numbers = []
     for stream in page_streams:
@@ -424,8 +295,8 @@ def _build_pdf(page_streams):
         )
         objects.append(
             b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %d %d] "
-            b"/Resources << /Font << /F1 3 0 R /F2 4 0 R >> %s >> /Contents %d 0 R >>"
-            % (PAGE_WIDTH, PAGE_HEIGHT, xobject_resource, content_number)
+            b"/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents %d 0 R >>"
+            % (PAGE_WIDTH, PAGE_HEIGHT, content_number)
         )
         page_object_numbers.append(page_number)
 

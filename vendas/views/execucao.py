@@ -217,14 +217,18 @@ def _validar_desconto_ordem(request, servico_padrao):
     return True, ''
 
 
-# def _salvar_orcamento_pdf(ordem):
-#     from ..orcamento_pdf import gerar_orcamento_pdf
-#     pdf = gerar_orcamento_pdf(ordem)
-#     nome_arquivo = f'orcamento_OS_{ordem.numero}.pdf'
-#     if ordem.orcamento_pdf:
-#         ordem.orcamento_pdf.delete(save=False)
-#     ordem.orcamento_pdf.save(nome_arquivo, ContentFile(pdf), save=True)
-#     return pdf
+def _gerar_orcamento_pdf_bytes(ordem):
+    from ..orcamento_pdf import gerar_orcamento_pdf
+    return gerar_orcamento_pdf(ordem)
+
+
+def _salvar_orcamento_pdf(ordem):
+    pdf = _gerar_orcamento_pdf_bytes(ordem)
+    nome_arquivo = f'orcamento_OS_{ordem.numero}.pdf'
+    if ordem.orcamento_pdf:
+        ordem.orcamento_pdf.delete(save=False)
+    ordem.orcamento_pdf.save(nome_arquivo, ContentFile(pdf), save=True)
+    return pdf
 
 def salvar_orcamento(request, pk=None):
     # ... sua lógica para carregar o objeto (obj) ...
@@ -660,9 +664,9 @@ def ordem_alterar_status(request, pk):
 @exigir_perfil(PERFIL_GERENTE, PERFIL_FINANCEIRO, PERFIL_PRODUCAO)
 def ordem_orcamento_pdf(request, pk):
     ordem = get_object_or_404(
-        OrdemServico.objects.select_related('cliente', 'servico', 'usuario'), pk=pk,
+        OrdemServico.objects.select_related('cliente', 'veiculo', 'servico', 'usuario'), pk=pk,
     )
-    pdf = _salvar_orcamento_pdf(ordem)
+    pdf = _gerar_orcamento_pdf_bytes(ordem)
     response = HttpResponse(pdf, content_type='application/pdf')
     response['Content-Disposition'] = f'inline; filename="orcamento_OS_{ordem.numero}.pdf"'
     return response
@@ -671,7 +675,7 @@ def ordem_orcamento_pdf(request, pk):
 @exigir_perfil(PERFIL_GERENTE, PERFIL_FINANCEIRO, PERFIL_PRODUCAO)
 def ordem_orcamento_whatsapp(request, pk):
     ordem = get_object_or_404(
-        OrdemServico.objects.select_related('cliente', 'servico', 'usuario'), pk=pk,
+        OrdemServico.objects.select_related('cliente', 'veiculo', 'servico', 'usuario'), pk=pk,
     )
     _salvar_orcamento_pdf(ordem)
     link_pdf = request.build_absolute_uri(ordem.orcamento_pdf.url)
